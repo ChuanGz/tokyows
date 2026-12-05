@@ -1,21 +1,30 @@
 [
   {
-    "id": "reading-corner",
-    "title": "Set up a reading corner",
-    "summary": "Make a quiet spot for evening reading.",
-    "milestones": [
-      { "title": "Choose a spot", "complete": true },
-      { "title": "Set up a lamp", "complete": true },
-      { "title": "Pick a book", "complete": false }
-    ]
+    "id": "status-label",
+    "project": "Goal Tracker",
+    "title": "Show the next milestone",
+    "request": "Show the next unfinished milestone on each goal so teammates know where to start.",
+    "analysis": "A teammate should see the first unfinished milestone. A completed goal should say that every milestone is complete.",
+    "plan": "Add a next-milestone label to the list. Check a partly finished goal and a completed goal.",
+    "implementation": "The recorded change adds a next-milestone label and a message for completed goals.",
+    "verification": {
+      "passed": true,
+      "evidence": "Both recorded checks passed. A partly finished goal shows its next milestone, and a completed goal shows the completion message."
+    },
+    "feedback": "Review the two messages before shipping the change."
   },
   {
-    "id": "balcony-garden",
-    "title": "Start a balcony garden",
-    "summary": "Grow two herbs in small pots.",
-    "milestones": [
-      { "title": "Choose two herbs", "complete": false },
-      { "title": "Prepare the pots", "complete": false }
-    ]
+    "id": "missing-evidence",
+    "project": "Goal Tracker",
+    "title": "Keep completed milestones visible",
+    "request": "Make it easier to spot unfinished milestones while keeping completed work visible.",
+    "analysis": "Teammates need to see what is left and what they already completed.",
+    "plan": "Show unfinished milestones first and check that completed milestones are still visible.",
+    "implementation": "The recorded change moves unfinished milestones to the top of the list.",
+    "verification": {
+      "passed": false,
+      "evidence": "The recorded check found that the completed milestones disappeared. Keep them visible and run the check again."
+    },
+    "feedback": "Review both groups of milestones once verification passes."
   }
 ]

@@ -1,17 +1,15 @@
-export interface Milestone {
+export interface Sample {
+  id: string;
+  project: string;
   title: string;
-  complete: boolean;
+  request: string;
 }
 
-export interface Goal {
-  id: string;
-  title: string;
-  summary: string;
-  milestones: Milestone[];
-}
+export type RunState = "awaitingApproval" | "passed" | "stopped" | "rejected";
 
 export interface Report {
-  passed: boolean;
+  state: RunState;
+  gate: string | null;
   steps: {
     key: string;
     label: string;
@@ -19,30 +17,40 @@ export interface Report {
   }[];
 }
 
+export interface WorkflowRun {
+  id: string;
+  report: Report;
+}
+
 export class FeatureDisabledError extends Error {}
+
+const runStates = new Set<string>(["awaitingApproval", "passed", "stopped", "rejected"]);
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-function isMilestone(value: unknown): value is Milestone {
-  return isObject(value) && typeof value.title === "string" && typeof value.complete === "boolean";
+function isSample(value: unknown): value is Sample {
+  return isObject(value) &&
+    typeof value.id === "string" && typeof value.project === "string" &&
+    typeof value.title === "string" && typeof value.request === "string";
 }
 
-function isGoal(value: unknown): value is Goal {
-  return (
-    isObject(value) && typeof value.id === "string" && typeof value.title === "string" &&
-    typeof value.summary === "string" && Array.isArray(value.milestones) &&
-    value.milestones.every(isMilestone)
-  );
+function isRunState(value: unknown): value is RunState {
+  return typeof value === "string" && runStates.has(value);
 }
 
 function isStep(value: unknown): value is Report["steps"][number] {
-  return (
-    isObject(value) && typeof value.key === "string" && typeof value.label === "string" &&
+  return isObject(value) && typeof value.key === "string" && typeof value.label === "string" &&
     isObject(value.result) && typeof value.result.passed === "boolean" &&
-    typeof value.result.detail === "string"
-  );
+    typeof value.result.detail === "string";
+}
+
+function isReport(value: unknown): value is Report {
+  if (!isObject(value) || !isRunState(value.state) || !Array.isArray(value.steps) || !value.steps.every(isStep)) {
+    return false;
+  }
+  return value.state === "awaitingApproval" ? typeof value.gate === "string" : value.gate === null;
 }
 
 async function request(url: string, options: RequestInit): Promise<unknown> {
@@ -51,37 +59,49 @@ async function request(url: string, options: RequestInit): Promise<unknown> {
     return response.json();
   }
   if (response.status === 404 && response.headers.get("Content-Type")?.includes("problem+json")) {
-    const detail: unknown = await response.json();
-    if (isObject(detail) && detail.type === "urn:tokyows:feature-disabled") {
+    const problem: unknown = await response.json();
+    if (isObject(problem) && problem.type === "urn:tokyows:feature-disabled") {
       throw new FeatureDisabledError();
     }
   }
   throw new Error("Request failed.");
 }
 
-export async function loadGoals(signal: AbortSignal): Promise<Goal[]> {
-  const flags = await request("/api/features", { signal });
-  if (!isObject(flags) || typeof flags.goalWorkflow !== "boolean") {
-    throw new Error("Invalid availability response.");
+async function readRun(url: string, options: RequestInit): Promise<WorkflowRun> {
+  const data = await request(url, options);
+  if (!isObject(data) || typeof data.id !== "string" || !isReport(data.report)) {
+    throw new Error("Invalid workflow run.");
   }
-  if (!flags.goalWorkflow) {
-    throw new FeatureDisabledError();
-  }
-  const goals = await request("/api/goals", { signal });
-  if (!Array.isArray(goals) || !goals.every(isGoal)) {
-    throw new Error("Invalid goal list.");
-  }
-  return goals;
+  return { id: data.id, report: data.report };
 }
 
-export async function runGoal(id: string, signal: AbortSignal): Promise<Report> {
-  const result = await request("/api/goals/" + encodeURIComponent(id) + "/run", {
+export async function loadSamples(signal: AbortSignal): Promise<Sample[]> {
+  const flags = await request("/api/features", { signal });
+  if (!isObject(flags) || typeof flags.workflowPlayground !== "boolean") {
+    throw new Error("Invalid availability response.");
+  }
+  if (!flags.workflowPlayground) {
+    throw new FeatureDisabledError();
+  }
+  const samples = await request("/api/playground/samples", { signal });
+  if (!Array.isArray(samples) || !samples.every(isSample)) {
+    throw new Error("Invalid work item list.");
+  }
+  return samples;
+}
+
+export function startRun(id: string, signal: AbortSignal): Promise<WorkflowRun> {
+  return readRun("/api/playground/samples/" + encodeURIComponent(id) + "/runs", {
     method: "POST",
     signal,
   });
-  if (!isObject(result) || typeof result.passed !== "boolean" ||
-      !Array.isArray(result.steps) || !result.steps.every(isStep)) {
-    throw new Error("Invalid workflow report.");
-  }
-  return { passed: result.passed, steps: result.steps };
+}
+
+export function decideRun(id: string, gate: string, approved: boolean, signal: AbortSignal): Promise<WorkflowRun> {
+  return readRun("/api/playground/runs/" + encodeURIComponent(id) + "/decision", {
+    method: "POST",
+    signal,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ gate, approved }),
+  });
 }

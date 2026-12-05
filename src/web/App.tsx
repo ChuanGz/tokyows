@@ -1,61 +1,37 @@
 import { useEffect, useRef, useState } from "react";
-import { FeatureDisabledError, loadGoals, runGoal } from "./api";
-import type { Goal, Report } from "./api";
+import { decideRun, FeatureDisabledError, loadSamples, startRun } from "./api";
+import type { Report, RunState, Sample, WorkflowRun } from "./api";
 
-type Catalog = { kind: "loading" | "disabled" | "error" } | { kind: "ready"; goals: Goal[] };
-type Run = { kind: "idle" } | { kind: "running" } | { kind: "error" } | { kind: "done"; report: Report };
+type Catalog = { kind: "loading" | "disabled" | "error" } | { kind: "ready"; samples: Sample[] };
+
+const resultLabels: Record<RunState, string> = {
+  awaitingApproval: "Waiting for plan approval",
+  passed: "Workflow complete",
+  stopped: "Workflow stopped",
+  rejected: "Plan rejected",
+};
 
 export function App() {
   const [catalog, setCatalog] = useState<Catalog>({ kind: "loading" });
-  const [selected, select] = useState("");
-  const [run, setRun] = useState<Run>({ kind: "idle" });
   const [revision, refresh] = useState(0);
-  const activeRun = useRef<AbortController>(null);
 
   useEffect(() => {
     const request = new AbortController();
-    void loadGoals(request.signal).then(
-      (goals) => {
-        if (!request.signal.aborted) setCatalog({ kind: "ready", goals });
+    void loadSamples(request.signal).then(
+      (samples) => {
+        if (!request.signal.aborted) setCatalog({ kind: "ready", samples });
       },
       (error: unknown) => {
         if (request.signal.aborted) return;
         setCatalog({ kind: error instanceof FeatureDisabledError ? "disabled" : "error" });
       },
     );
-
-    return () => {
-      request.abort();
-      activeRun.current?.abort();
-    };
+    return () => { request.abort(); };
   }, [revision]);
-
-  const goal = chooseGoal(catalog, selected);
 
   function checkAgain() {
     setCatalog({ kind: "loading" });
-    setRun({ kind: "idle" });
     refresh((value) => value + 1);
-  }
-
-  async function checkGoal(id: string) {
-    const request = new AbortController();
-    activeRun.current?.abort();
-    activeRun.current = request;
-    setRun({ kind: "running" });
-
-    try {
-      const report = await runGoal(id, request.signal);
-      if (!request.signal.aborted) setRun({ kind: "done", report });
-    } catch (error) {
-      if (request.signal.aborted) return;
-      if (error instanceof FeatureDisabledError) {
-        setCatalog({ kind: "disabled" });
-        setRun({ kind: "idle" });
-        return;
-      }
-      setRun({ kind: "error" });
-    }
   }
 
   return (
@@ -65,54 +41,100 @@ export function App() {
       </header>
       <main className="frame">
         <section className="intro" aria-labelledby="title">
-          <h1 id="title">Goal Tracker</h1>
-          <p>Pick a sample goal and run a check to see what’s ready and what to do next.</p>
+          <h1 id="title">Agent Workflow Playground</h1>
+          <p>Pick a work item, review the plan, and follow the workflow. The playground replays recorded sample results.</p>
         </section>
 
-        {catalog.kind === "loading" && <p className="panel" role="status">Loading sample goals…</p>}
-        {catalog.kind === "disabled" && (
-          <Status title="Goal checks are turned off" action={checkAgain} />
+        {catalog.kind === "loading" && <p className="panel" role="status">Loading work items…</p>}
+        {catalog.kind === "disabled" && <Status title="Workflow playground is turned off" action={checkAgain} />}
+        {catalog.kind === "error" && <Status title="Couldn’t load work items" action={checkAgain} />}
+        {catalog.kind === "ready" && (
+          <Playground samples={catalog.samples} onDisabled={() => { setCatalog({ kind: "disabled" }); }} />
         )}
-        {catalog.kind === "error" && (
-          <Status title="Couldn’t load sample goals" action={checkAgain} />
-        )}
-        {catalog.kind === "ready" && goal && (
-          <div className="workspace">
-            <section className="panel samples" aria-labelledby="samples">
-              <h2 id="samples">Sample goals</h2>
-              <div className="sample-list">
-                {catalog.goals.map((sample) => (
-                  <button className="sample" key={sample.id} type="button"
-                    aria-pressed={sample.id === goal.id} disabled={run.kind === "running"}
-                    onClick={() => { select(sample.id); setRun({ kind: "idle" }); }}>
-                    <strong>{sample.title}</strong><small>{sample.summary}</small>
-                  </button>
-                ))}
-              </div>
-            </section>
-            <section className="panel goal" aria-labelledby="goal">
-              <h2 id="goal">{goal.title}</h2>
-              <Progress goal={goal} />
-              <button className="primary" type="button" disabled={run.kind === "running"}
-                onClick={() => { void checkGoal(goal.id); }}>
-                {run.kind === "running" ? "Checking…" : "Run goal check"}
-              </button>
-            </section>
-            <section className="panel report" aria-labelledby="report" aria-live="polite">
-              <h2 id="report">Check results</h2>
-              <RunResult run={run} />
-            </section>
-          </div>
-        )}
-        {catalog.kind === "ready" && !goal && <p className="panel">There are no sample goals.</p>}
       </main>
     </>
   );
 }
 
-function chooseGoal(catalog: Catalog, selected: string): Goal | undefined {
-  if (catalog.kind !== "ready") return undefined;
-  return catalog.goals.find((goal) => goal.id === selected) ?? catalog.goals[0];
+function Playground({ samples, onDisabled }: { samples: Sample[]; onDisabled: () => void }) {
+  const [selected, select] = useState("");
+  const [run, setRun] = useState<WorkflowRun | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const active = useRef<AbortController>(null);
+  useEffect(() => () => { active.current?.abort(); }, []);
+
+  const sample = samples.find((item) => item.id === selected) ?? samples[0];
+  const gate = run?.report.gate;
+  if (!sample) return <p className="panel">There are no sample work items.</p>;
+
+  async function perform(action: (signal: AbortSignal) => Promise<WorkflowRun>) {
+    const request = new AbortController();
+    active.current?.abort();
+    active.current = request;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const result = await action(request.signal);
+      if (!request.signal.aborted) setRun(result);
+    } catch (error) {
+      if (request.signal.aborted) return;
+      if (error instanceof FeatureDisabledError) {
+        onDisabled();
+        return;
+      }
+      setFailed(true);
+    } finally {
+      if (!request.signal.aborted) setBusy(false);
+    }
+  }
+
+  function selectSample(id: string) {
+    select(id);
+    setRun(null);
+    setFailed(false);
+  }
+
+  return (
+    <div className="workspace">
+      <section className="panel samples" aria-labelledby="samples">
+        <h2 id="samples">Sample work items</h2>
+        <div className="sample-list">
+          {samples.map((item) => (
+            <button className="sample" key={item.id} type="button" aria-pressed={item.id === sample.id}
+              disabled={busy} onClick={() => { selectSample(item.id); }}>
+              <strong>{item.title}</strong><small>{item.project}</small>
+            </button>
+          ))}
+        </div>
+      </section>
+      <section className="panel work-item" aria-labelledby="work-item">
+        <p className="project">{sample.project}</p>
+        <h2 id="work-item">{sample.title}</h2>
+        <p className="request">{sample.request}</p>
+        <button className="primary" type="button" disabled={busy || Boolean(gate)}
+          onClick={() => { void perform((signal) => startRun(sample.id, signal)); }}>
+          Start workflow
+        </button>
+      </section>
+      <section className="panel report" aria-labelledby="report" aria-busy={busy}>
+        <h2 id="report">Run timeline</h2>
+        <RunTimeline report={run?.report} busy={busy} failed={failed} />
+        {run && gate && (
+          <div className="actions">
+            <button className="primary" type="button" disabled={busy}
+              onClick={() => { void perform((signal) => decideRun(run.id, gate, true, signal)); }}>
+              Approve plan
+            </button>
+            <button className="outline" type="button" disabled={busy}
+              onClick={() => { void perform((signal) => decideRun(run.id, gate, false, signal)); }}>
+              Reject plan
+            </button>
+          </div>
+        )}
+      </section>
+    </div>
+  );
 }
 
 function Status({ title, action }: { title: string; action: () => void }) {
@@ -124,44 +146,28 @@ function Status({ title, action }: { title: string; action: () => void }) {
   );
 }
 
-function Progress({ goal }: { goal: Goal }) {
-  const completed = goal.milestones.filter((milestone) => milestone.complete).length;
+function RunTimeline({ report, busy, failed }: { report: Report | undefined; busy: boolean; failed: boolean }) {
+  if (!report && !busy && !failed) return <p>Start a workflow to see its stages here.</p>;
   return (
-    <>
-      <div className="progress">
-        <span id="progress-label">Milestones</span>
-        <span>{completed} of {goal.milestones.length} complete</span>
-      </div>
-      <progress aria-labelledby="progress-label" value={completed} max={goal.milestones.length || 1} />
-      <ul className="milestones">
-        {goal.milestones.map((milestone) => (
-          <li key={milestone.title}>
-            <span className="marker" aria-hidden="true">{milestone.complete ? "✓" : "○"}</span>
-            {milestone.title}
-            <small>{milestone.complete ? "Complete" : "To do"}</small>
-          </li>
-        ))}
-      </ul>
-    </>
+    <div aria-live="polite">
+      {busy && <p>Running the next stages…</p>}
+      {failed && <p>Couldn’t complete the request. Try again.</p>}
+      {report && <RunResult report={report} />}
+    </div>
   );
 }
 
-function RunResult({ run }: { run: Run }) {
-  if (run.kind === "idle") return <p>Run a check to see your results here.</p>;
-  if (run.kind === "running") return <p>Checking the selected goal…</p>;
-  if (run.kind === "error") return <p>Couldn’t complete the check. Try again.</p>;
-
+function RunResult({ report }: { report: Report }) {
+  const outcomeClass = report.state === "passed" ? "outcome passed" : "outcome needs-work";
   return (
     <>
-      <p className={run.report.passed ? "outcome passed" : "outcome needs-work"}>
-        {run.report.passed ? "All checks passed" : "Needs attention"}
-      </p>
+      <p className={outcomeClass} role="status">{resultLabels[report.state]}</p>
       <ol className="checks">
-        {run.report.steps.map((step) => (
+        {report.steps.map((step) => (
           <li key={step.key}>
             <strong>{step.label}</strong>
             <span>{step.result.detail}</span>
-            <small>{step.result.passed ? "Passed" : "Stopped"}</small>
+            <small>{step.result.passed ? "Completed" : "Stopped"}</small>
           </li>
         ))}
       </ol>

@@ -25,12 +25,8 @@ h2 { font-size: 1.2rem; line-height: 1.25; letter-spacing: -0.02em; }
 .sample-list { display: grid; gap: 10px; }
 .sample { display: grid; gap: 4px; padding: 13px; border-radius: 11px; border: 1px solid #d0dacf; background: transparent; color: inherit; text-align: left; }
 .sample[aria-pressed="true"] { background: #e8f1df; border-color: #63816b; }
-.sample small, .milestones small, .checks small { color: #44574f; line-height: 1.3; }
-.progress { display: flex; justify-content: space-between; gap: 10px; font-size: .85rem; margin-top: 20px; }
-progress { display: block; width: 100%; margin: 8px 0 12px; height: 10px; accent-color: #276247; }
-.milestones, .checks { list-style: none; padding: 0; margin: 0; }
-.milestones li { display: grid; grid-template-columns: 18px 1fr auto; gap: 6px; align-items: baseline; padding-block: 10px; border-bottom: 1px solid #e4e9df; font-size: .9rem; }
-.marker { color: #276247; }
+.sample small, .checks small { color: #44574f; line-height: 1.3; }
+.checks { list-style: none; padding: 0; margin: 0; }
 .primary, .outline { padding: 10px 15px; border-radius: 9px; font-weight: 650; }
 .primary { border: 1px solid #1e523b; background: #1e523b; color: #fff; margin-top: 18px; }
 .primary:hover { background: #153e2c; }
@@ -54,3 +50,6 @@ main { padding-bottom: 38px; }
   .report { grid-column: auto; }
   .intro { padding-block: 32px 22px; }
 }
+.project { margin-bottom: 6px; color: #44574f; font-size: .85rem; }
+.request { margin-top: 12px; }
+.actions { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }

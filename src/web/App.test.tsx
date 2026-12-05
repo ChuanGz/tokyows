@@ -1,18 +1,30 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
+import type { RunState } from "./api";
 
-const goal = {
-  id: "reading-corner",
-  title: "Set up a reading corner",
-  summary: "Choose a quiet spot.",
-  milestones: [{ title: "Choose a spot", complete: true }],
+const sample = {
+  id: "sample-one",
+  project: "Sample project",
+  title: "Improve a sample screen",
+  request: "Show an action when the list is empty.",
 };
 
-const report = {
-  passed: true,
-  steps: [{ key: "plan", label: "Check the plan", result: { passed: true, detail: "Ready." } }],
+const plan = { key: "plan", label: "Plan", result: { passed: true, detail: "Check that the action appears." } };
+const implementation = {
+  key: "implementation",
+  label: "Implementation",
+  result: { passed: true, detail: "The recorded implementation added the action." },
 };
+const verification = {
+  key: "verification",
+  label: "Verification",
+  result: { passed: false, detail: "The recorded check found that the action was missing." },
+};
+
+function report(state: RunState, steps = [plan]) {
+  return Response.json({ id: "run-1", report: { state, gate: state === "awaitingApproval" ? "plan" : null, steps } });
+}
 
 function mockResponses(...responses: Response[]) {
   const fetchMock = vi.fn<typeof fetch>();
@@ -23,12 +35,16 @@ function mockResponses(...responses: Response[]) {
   return fetchMock;
 }
 
-function flags(goalWorkflow: boolean) {
-  return Response.json({ goalWorkflow });
+function flags(workflowPlayground: boolean) {
+  return Response.json({ workflowPlayground });
 }
 
-async function runFirstGoal() {
-  fireEvent.click(await screen.findByRole("button", { name: "Run goal check" }));
+async function start() {
+  fireEvent.click(await screen.findByRole("button", { name: "Start workflow" }));
+}
+
+async function approve() {
+  fireEvent.click(await screen.findByRole("button", { name: "Approve plan" }));
 }
 
 afterEach(() => {
@@ -36,78 +52,98 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("Goal Tracker", () => {
-  it("runs a sample and presents its evidence", async () => {
-    const requests = mockResponses(flags(true), Response.json([goal]), Response.json(report));
+describe("Agent Workflow Playground", () => {
+  it("waits for plan approval and then renders the later stages", async () => {
+    const requests = mockResponses(
+      flags(true),
+      Response.json([sample]),
+      report("awaitingApproval"),
+      report("passed", [plan, implementation]),
+    );
     render(<App />);
 
-    await runFirstGoal();
+    await start();
 
-    expect(await screen.findByText("All checks passed")).toBeDefined();
-    expect(screen.getByText("Ready.")).toBeDefined();
+    expect(await screen.findByText("Waiting for plan approval")).toBeDefined();
+    expect(screen.queryByText("Implementation")).toBeNull();
+    await approve();
+
+    expect(await screen.findByText("Workflow complete")).toBeDefined();
+    expect(screen.getByText(implementation.result.detail)).toBeDefined();
     expect(requests.mock.calls.map(([url]) => url)).toEqual([
-      "/api/features", "/api/goals", "/api/goals/reading-corner/run",
+      "/api/features", "/api/playground/samples", "/api/playground/samples/sample-one/runs",
+      "/api/playground/runs/run-1/decision",
     ]);
-    expect(requests.mock.lastCall?.[1]?.method).toBe("POST");
+    expect(requests.mock.lastCall?.[1]?.body).toBe('{"gate":"plan","approved":true}');
   });
 
-  it("shows the failed check and the action to take", async () => {
-    mockResponses(flags(true), Response.json([goal]), Response.json({
-      passed: false,
-      steps: [{
-        key: "progress",
-        label: "Check progress",
-        result: { passed: false, detail: "Complete the first milestone." },
-      }],
-    }));
+  it("shows the verification evidence when an approved run stops", async () => {
+    mockResponses(flags(true), Response.json([sample]), report("awaitingApproval"),
+      report("stopped", [plan, implementation, verification]));
     render(<App />);
 
-    await runFirstGoal();
+    await start();
+    await approve();
 
-    expect(await screen.findByText("Needs attention")).toBeDefined();
-    expect(screen.getByText("Complete the first milestone.")).toBeDefined();
+    expect(await screen.findByText("Workflow stopped")).toBeDefined();
+    expect(screen.getByText(verification.result.detail)).toBeDefined();
+    expect(screen.queryByText("Feedback")).toBeNull();
   });
 
-  it("hides the run control when the backend flag is off", async () => {
+  it("shows rejection without displaying implementation", async () => {
+    const requests = mockResponses(flags(true), Response.json([sample]), report("awaitingApproval"), report("rejected"));
+    render(<App />);
+
+    await start();
+    fireEvent.click(await screen.findByRole("button", { name: "Reject plan" }));
+
+    expect(await screen.findByText("Plan rejected")).toBeDefined();
+    expect(screen.queryByText("Implementation")).toBeNull();
+    expect(requests.mock.lastCall?.[1]?.body).toBe('{"gate":"plan","approved":false}');
+  });
+
+  it("hides the run control when the server flag is off", async () => {
     const requests = mockResponses(flags(false));
     render(<App />);
 
-    expect(await screen.findByText("Goal checks are turned off")).toBeDefined();
-    expect(screen.queryByRole("button", { name: "Run goal check" })).toBeNull();
+    expect(await screen.findByText("Workflow playground is turned off")).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Start workflow" })).toBeNull();
     expect(requests).toHaveBeenCalledTimes(1);
   });
 
-  it("hides a stale run control when the server disables the feature", async () => {
-    mockResponses(flags(true), Response.json([goal]), Response.json(
+  it("hides stale decision controls when the server disables the feature", async () => {
+    mockResponses(flags(true), Response.json([sample]), report("awaitingApproval"), Response.json(
       { type: "urn:tokyows:feature-disabled" },
       { status: 404, headers: { "Content-Type": "application/problem+json" } },
     ));
     render(<App />);
 
-    await runFirstGoal();
+    await start();
+    await approve();
 
-    expect(await screen.findByText("Goal checks are turned off")).toBeDefined();
-    expect(screen.queryByRole("button", { name: "Run goal check" })).toBeNull();
+    expect(await screen.findByText("Workflow playground is turned off")).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Approve plan" })).toBeNull();
   });
 
   it("recovers when refreshing availability after a request failure", async () => {
-    mockResponses(new Response(null, { status: 503 }), flags(true), Response.json([goal]));
+    mockResponses(new Response(null, { status: 503 }), flags(true), Response.json([sample]));
     render(<App />);
 
-    expect(await screen.findByText("Couldn’t load sample goals")).toBeDefined();
+    expect(await screen.findByText("Couldn’t load work items")).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "Check again" }));
 
-    expect(await screen.findByRole("button", { name: "Run goal check" })).toBeDefined();
+    expect(await screen.findByRole("button", { name: "Start workflow" })).toBeDefined();
   });
 
-  it("keeps the run control available after an unexpected API failure", async () => {
-    mockResponses(flags(true), Response.json([goal]), new Response(null, { status: 503 }));
+  it("keeps a decision available after an unexpected API failure", async () => {
+    mockResponses(flags(true), Response.json([sample]), report("awaitingApproval"), new Response(null, { status: 503 }));
     render(<App />);
 
-    await runFirstGoal();
+    await start();
+    await approve();
 
-    expect(await screen.findByText("Couldn’t complete the check. Try again.")).toBeDefined();
-    const button = screen.getByRole<HTMLButtonElement>("button", { name: "Run goal check" });
+    expect(await screen.findByText("Couldn’t complete the request. Try again.")).toBeDefined();
+    const button = screen.getByRole<HTMLButtonElement>("button", { name: "Approve plan" });
     expect(button.disabled).toBe(false);
   });
 });

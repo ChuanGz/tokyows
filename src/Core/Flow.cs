@@ -1,12 +1,37 @@
 namespace TokyoWS.Core;
 
+public enum RunState
+{
+    AwaitingApproval,
+    Passed,
+    Stopped,
+    Rejected,
+}
+
+public enum StepKind
+{
+    Analysis,
+    Plan,
+    Implementation,
+    Verification,
+    Feedback,
+}
+
 public sealed record StepResult(bool Passed, string Detail);
 
 public sealed record StepReport(string Key, string Label, StepResult Result);
 
-public sealed record RunReport(bool Passed, IReadOnlyList<StepReport> Steps);
+public sealed record RunReport(RunState State, IReadOnlyList<StepReport> Steps, string? Gate = null)
+{
+    public bool Passed => State == RunState.Passed;
+}
 
-public sealed record FlowStep(string Key, string Label, Func<StepResult> Check);
+public sealed record FlowStep(
+    string Key,
+    string Label,
+    StepKind Kind,
+    Func<StepResult> Check,
+    bool ApprovalAfter = false);
 
 public sealed class Flow
 {
@@ -31,22 +56,71 @@ public sealed class Flow
         {
             throw new ArgumentException("Step keys must be unique.", nameof(steps));
         }
+
+        RequireImplementationGate(this.steps);
     }
 
-    public RunReport Run()
+    public FlowRun Start() => new(steps);
+
+    public RunReport Run() => Start().Report;
+
+    private static void RequireImplementationGate(IEnumerable<FlowStep> steps)
     {
-        var reports = new List<StepReport>(steps.Length);
+        var gated = false;
         foreach (var step in steps)
+        {
+            if (step.Kind == StepKind.Implementation && !gated)
+            {
+                throw new ArgumentException("Add an approval gate before implementation.", nameof(steps));
+            }
+
+            gated |= step.ApprovalAfter;
+        }
+    }
+}
+
+public sealed class FlowRun
+{
+    private readonly FlowStep[] steps;
+
+    internal FlowRun(FlowStep[] steps)
+    {
+        this.steps = steps;
+        Report = Continue([]);
+    }
+
+    public RunReport Report { get; private set; }
+
+    public RunReport Decide(bool approved)
+    {
+        if (Report.State != RunState.AwaitingApproval)
+        {
+            throw new InvalidOperationException("The run is not waiting for approval.");
+        }
+
+        Report = approved ? Continue(Report.Steps) : Report with { State = RunState.Rejected, Gate = null };
+        return Report;
+    }
+
+    private RunReport Continue(IReadOnlyList<StepReport> earlierSteps)
+    {
+        var reports = new List<StepReport>(earlierSteps);
+        foreach (var step in steps.Skip(reports.Count))
         {
             var result = step.Check();
             reports.Add(new StepReport(step.Key, step.Label, result));
 
             if (!result.Passed)
             {
-                return new RunReport(false, reports.AsReadOnly());
+                return new RunReport(RunState.Stopped, reports.AsReadOnly());
+            }
+
+            if (step.ApprovalAfter)
+            {
+                return new RunReport(RunState.AwaitingApproval, reports.AsReadOnly(), step.Key);
             }
         }
 
-        return new RunReport(true, reports.AsReadOnly());
+        return new RunReport(RunState.Passed, reports.AsReadOnly());
     }
 }

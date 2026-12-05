@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <ItemGroup>
     <ProjectReference Include="../Core/TokyoWS.Core.csproj" />
-    <EmbeddedResource Include="../../samples/goal-tracker.json" LogicalName="GoalTracker.Sample" />
+    <EmbeddedResource Include="../../samples/*.json" LogicalName="WorkflowSamples.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

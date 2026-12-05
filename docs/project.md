@@ -5,9 +5,9 @@
 | Feature | User outcome | Toggle and flow |
 | --- | --- | --- |
 | Repository checks | Maintainers can review a clean candidate before it leaves their machine. | [Maintainer guide](maintainers.md) |
-| Workflow core | Run ordered checks and keep each completed outcome. | [Flow and design](architecture.md) |
-| Goal workflow API | Run two synthetic goals and see the checks, outcome, and next step. | [Feature flag and flow](goal-workflow.md) |
-| Goal Tracker playground | A new user can select a goal, run checks, and see the next action or reason the run stopped. | [UI and API flow](goal-workflow.md) |
+| Workflow core | Run ordered stages, pause for approval, and retain structured stage outcomes. | [Flow and design](architecture.md) |
+| Workflow playground API | Start a sample workflow, approve or reject its plan, and fetch its report. | [Feature flag and flow](workflow-playground.md) |
+| Workflow playground | Review the plan and see each completed stage, a stopped run, or final feedback. | [UI and API flow](workflow-playground.md) |
 
 ## Tech stack
 
@@ -18,8 +18,8 @@
 | Code style | Roslyn syntax and ESLint | Reject C#, TypeScript, and React comments. Explain behavior and decisions in docs. |
 | Git object format | SHA-256 | Use the existing GitHub history. SourceLink metadata is disabled because the pinned SDK rejects its 64-character revisions. |
 | Workflow core | C# with no runtime package references | Run independently of UI, providers, and storage. |
-| Workflow API | ASP.NET Core | Return server-side feature availability and structured fixture-only workflow results. |
-| Frontend | React, TypeScript, and Vite | Run a same-origin playground with strict client data and feature handling. |
+| Workflow API | ASP.NET Core | Expose feature availability and keep bounded in-memory approval and report state. |
+| Frontend | React, TypeScript, and Vite | Run a same-origin work item and timeline UI with server-controlled decisions. |
 | UI tests | Vitest, jsdom, and Testing Library | Simulate healthy, disabled, stale, and failed requests and inspect rendered outcomes. |
 | CI | GitHub Actions, SonarQube Cloud | Run repeatable checks and assess new code. |
 
@@ -27,6 +27,7 @@
 
 | Component | Version | Reason |
 | --- | --- | --- |
+| Workflow playground API | Preview | Start, read, and decide on a fixture-backed workflow run. |
 | .NET | SDK 10.0.404; target net10.0 | Matches the source runtime family. Build uses a patch-compatible SDK. |
 | Node | 22.23.5 | Supported Node 22 patch for the frontend toolchain. |
 | React / React DOM | 19.3.1 | Existing major and matching versions for rendering. |
@@ -52,8 +53,9 @@
 | Check every committed snapshot | `./scripts/check-public history` |
 | Verify source, comments, and build checks | `./scripts/verify` |
 | Verify the core workflow | `dotnet test --configuration Release` |
-| Start the Goal API | `Features__GoalWorkflow=true dotnet run --project src/Api --no-launch-profile --urls http://127.0.0.1:5080` |
-| Run the sample via API | `curl -fsS -X POST http://127.0.0.1:5080/api/goals/reading-corner/run` |
+| Start the workflow API | `Features__WorkflowPlayground=true dotnet run --project src/Api --no-launch-profile --urls http://127.0.0.1:5080` |
+| Start a sample run | `curl -fsS -X POST http://127.0.0.1:5080/api/playground/samples/status-label/runs` |
+| Approve its plan | `curl -fsS -H 'Content-Type: application/json' -d '{"gate":"plan","approved":true}' http://127.0.0.1:5080/api/playground/runs/<run-id>/decision` |
 | Install and start the UI in a second terminal | `npm --prefix src/web ci && npm --prefix src/web run dev` |
 | Open the playground | [http://127.0.0.1:5173](http://127.0.0.1:5173) |
 | Verify the frontend | `npm --prefix src/web run test` |

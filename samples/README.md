@@ -1,6 +1,8 @@
-# Goal Tracker samples
+# Workflow samples
 
-Both goals are invented. The reading corner has enough progress to return a
-next step. The balcony garden stops at the progress check with a clear reason.
-The API embeds this file at build time. For your own files, create
-`/data/<kind>/` locally. The demo uses only its bundled fixtures.
+Each JSON file contains synthetic work items, the agent outputs recorded for
+each stage, and the verification evidence. The Goal Tracker sample includes one
+run that completes and one run whose verification fails after plan approval.
+
+The API embeds the JSON files in this directory. Keep private files in
+`/data/<kind>/` on your machine.

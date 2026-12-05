@@ -1,6 +1,13 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using TokyoWS.Api;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddMemoryCache(options => options.SizeLimit = 128);
+builder.Services.AddSingleton(WorkflowSamples.Load());
+builder.Services.AddSingleton<WorkflowRuns>();
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
 var app = builder.Build();
 
 app.Use(async (context, next) =>
@@ -11,7 +18,7 @@ app.Use(async (context, next) =>
 });
 
 app.MapGet("/health", () => Results.Ok(new { status = "ready" }));
-app.MapGoalWorkflow(GoalSamples.Load(), app.Configuration);
+app.MapWorkflowPlayground();
 app.Run();
 
 namespace TokyoWS.Api

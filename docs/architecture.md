@@ -1,20 +1,20 @@
 # Architecture
 
-The workflow core owns step order and outcomes. Callers supply checks and
-decide how to show a report. Core has no project or package dependencies.
+TokyoWS runs ordered stages and keeps the report for each completed stage.
+The playground is one caller of that workflow core.
 
 ```mermaid
 flowchart LR
-    A["Caller provides ordered checks"] --> B["Core validates the definition"]
-    B -->|Empty or duplicate key| C["Reject before running work"]
-    B -->|Valid| D["Run and record the next check"]
-    D -->|Pass and steps remain| D
-    D -->|Failure| E["Return the reason and completed checks"]
-    D -->|Last check passes| F["Return a passing report"]
+    A["React playground"] --> B["Workflow API"]
+    B --> C["Workflow core"]
+    B --> D["Sample adapter"]
+    D --> E["Embedded fixtures"]
 ```
 
 | Decision | Reason |
 | --- | --- |
-| Validate the definition before use and snapshot its steps. | A caller can correct an invalid plan before any check runs. Later edits cannot change a run's order. |
-| Stop at the first failed check and preserve completed outcomes. | A user sees the immediate problem without misleading results from steps that could not run. |
-| Keep reports as structured values. | UI and tests can use the same evidence without parsing display text. |
+| Validate step order before a run and snapshot the definition. | Reject definitions that implement before an operator gate. An active run keeps its own order. |
+| Pause at the plan and resume after the server records approval. | The operator can inspect the plan before implementation and see its recorded outcome afterwards. |
+| Stop at the first failed check and preserve completed outcomes. | Learners can identify the failure without seeing outputs from stages that did not run. |
+| Keep reports as structured values. | The UI and tests can inspect the same evidence without parsing display text. |
+| Put the work items and recorded results in fixtures. | Adding a sample scenario requires data. The workflow core stays independent of the business example. |
