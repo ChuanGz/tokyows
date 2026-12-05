@@ -61,3 +61,17 @@ flowchart LR
 An operator can take the primary replay candidate offline and see new runs
 route to the backup. This preview uses local replay candidates. Enable it with
 `Features__Pool`.
+
+## Office 3D
+
+```mermaid
+flowchart LR
+    A["Read sample team and recent runs"] --> B["Map approval, stopped, and completed states to stations"]
+    B --> C["Inspect a workstation and rotate the camera"]
+    B --> D["Read the workstation list if 3D is unavailable"]
+```
+
+A learner can see where work is waiting and which station last handled it.
+The office is read-only and uses original procedural geometry. Refresh the
+view after changing an assignment or completing a run. Enable it with
+`Features__Office`. The workstation list remains available without WebGL 2.

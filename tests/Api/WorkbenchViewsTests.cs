@@ -97,6 +97,23 @@ public sealed class WorkbenchViewsTests : IDisposable
         Assert.Equal(HttpStatusCode.ServiceUnavailable, blocked.StatusCode);
     }
 
+    [Fact]
+    public async Task OfficeProjectsThePendingGateOntoTheAssignedStation()
+    {
+        using var factory = Start("Office", "Team", "WorkflowPlayground");
+        using var client = factory.CreateClient();
+        using var assigned = await client.PutAsJsonAsync("/api/team/plan", new { revision = 1, assignment = "backup" });
+        assigned.EnsureSuccessStatusCode();
+        using var started = await client.PostAsync("/api/playground/samples/status-label/runs", content: null);
+        started.EnsureSuccessStatusCode();
+
+        var office = await client.GetFromJsonAsync<JsonElement>("/api/office");
+        var desk = Assert.Single(office.GetProperty("stations").EnumerateArray(), item => item.GetProperty("key").GetString() == "plan");
+        Assert.Equal("waiting", desk.GetProperty("state").GetString());
+        Assert.Equal("backup", desk.GetProperty("assignment").GetString());
+        Assert.Equal("Show the next milestone", desk.GetProperty("work").GetString());
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(data))

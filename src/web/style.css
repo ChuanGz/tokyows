@@ -67,3 +67,7 @@ main { padding-bottom: 38px; }
 .metric-grid dt { color: #44574f; }
 .metric-grid dd { margin: 5px 0 0; font-size: 2rem; font-weight: 700; }
 .text-button { justify-self: start; border: 0; background: none; padding: 0; color: #1e523b; text-decoration: underline; }
+
+.office-floor h2 { margin-bottom: 14px; }
+.office-canvas { display: block; width: 100%; height: auto; border-radius: 12px; }
+.office-canvas[hidden] { display: none; }

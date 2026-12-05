@@ -127,3 +127,32 @@ export function loadPool(signal: AbortSignal): Promise<PoolView> {
 export function saveCandidate(key: string, revision: number, available: boolean, signal: AbortSignal): Promise<PoolView> {
   return readJson("/api/pool/" + encodeURIComponent(key), jsonRequest("PUT", { revision, available }, signal), isPool);
 }
+
+type StationState = "idle" | "waiting" | "blocked" | "complete" | "closed";
+
+export interface OfficeStation {
+  key: string;
+  role: string;
+  assignment: Assignment;
+  state: StationState;
+  work: string | null;
+}
+
+export interface OfficeView {
+  stations: OfficeStation[];
+}
+
+const stationStates = new Set<string>(["idle", "waiting", "blocked", "complete", "closed"]);
+
+function isStation(value: unknown): value is OfficeStation {
+  return isObject(value) && typeof value.state === "string" && stationStates.has(value.state) &&
+    (typeof value.work === "string" || value.work === null) && isTeamSeat(value);
+}
+
+function isOffice(value: unknown): value is OfficeView {
+  return isObject(value) && Array.isArray(value.stations) && value.stations.every(isStation);
+}
+
+export function loadOffice(signal: AbortSignal): Promise<OfficeView> {
+  return readJson("/api/office", { signal }, isOffice);
+}
