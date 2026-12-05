@@ -155,6 +155,17 @@ internal sealed class PromptBuilder : IPromptBuilder
             builder.AppendLine();
         }
 
+        if (request.Lessons is { Count: > 0 } lessons)
+        {
+            builder.AppendLine("# Lessons the operator taught the team in earlier runs");
+            foreach (var lesson in lessons)
+            {
+                builder.AppendLine(CultureInfo.InvariantCulture, $"- {lesson}");
+            }
+
+            builder.AppendLine();
+        }
+
         builder.AppendLine("# Request for guidance");
         builder.AppendLine(CultureInfo.InvariantCulture, $"From: {request.RequesterLabel}");
         builder.AppendLine(CultureInfo.InvariantCulture, $"Stage: {request.StageNumber} · {request.StageName}");

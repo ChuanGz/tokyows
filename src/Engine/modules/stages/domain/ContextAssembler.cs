@@ -9,6 +9,7 @@ using TokyoWS.Engine.Modules.Escalations.Contract;
 using TokyoWS.Engine.Modules.Evidence.Contract;
 using TokyoWS.Engine.Modules.Flows.Contract;
 using TokyoWS.Engine.Modules.Handoffs.Contract;
+using TokyoWS.Engine.Modules.Lessons.Contract;
 using TokyoWS.Engine.Modules.Routing.Contract;
 using TokyoWS.Engine.Modules.Runs.Contract;
 using TokyoWS.Engine.Modules.Skills.Contract;
@@ -18,9 +19,11 @@ using TokyoWS.Runtime.Contract;
 
 namespace TokyoWS.Engine.Modules.Stages.Domain;
 
-internal sealed class ContextAssembler(IHandoffs handoffs, IDecisions decisions, IEscalations escalations, IEvidence evidence, IFlows flows, IRuns runs, IAgents agents, ISkills skills, IConnections connections, IImpactRouter router, IWorkspace workspace, IConnectionProbe probe) : IHandoffContext
+internal sealed class ContextAssembler(IHandoffs handoffs, IDecisions decisions, IEscalations escalations, ILessons lessons, IEvidence evidence, IFlows flows, IRuns runs, IAgents agents, ISkills skills, IConnections connections, IImpactRouter router, IWorkspace workspace, IConnectionProbe probe) : IHandoffContext
 {
     private const int MaxOutputLength = 16_000;
+
+    private const int MaxLessons = 5;
 
     public async Task<AttemptRequest> BuildAsync(DbSession session, RunRecord run, StageDefinition stage, AttemptRecord attempt)
     {
@@ -51,6 +54,14 @@ internal sealed class ContextAssembler(IHandoffs handoffs, IDecisions decisions,
             sections.Add(new ContextSection(
                 "Decisions made by the operator (binding)",
                 string.Join("\n", decided.Select(decision => $"- {decision.Question} → {decision.Choice}{(decision.Note is null ? string.Empty : $" ({decision.Note})")}"))));
+        }
+
+        var learned = await lessons.RelevantAsync(session, run.Id, stage.Key, MaxLessons);
+        if (learned.Count > 0)
+        {
+            sections.Add(new ContextSection(
+                "Lessons the team recorded in earlier runs",
+                string.Join("\n", learned.Select(lesson => $"- {lesson.WorkLabel}, {lesson.Kind.Replace('-', ' ')}: {lesson.Situation} → {lesson.Lesson} ({Prose.Sentence(lesson.Reason)})"))));
         }
 
         var guidance = await escalations.LatestAnsweredAsync(session, attempt.GoalKey);

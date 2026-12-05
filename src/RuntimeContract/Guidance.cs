@@ -14,7 +14,8 @@ public sealed record GuidanceRequest(
     IReadOnlyList<TraceStep> Trace,
     Diagnosis? Diagnosis,
     AgentProfileSnapshot? Advisor = null,
-    IReadOnlyList<SkillSnapshot>? Skills = null);
+    IReadOnlyList<SkillSnapshot>? Skills = null,
+    IReadOnlyList<string>? Lessons = null);
 
 public sealed record GuidanceOption(int Rank, string Option, string Rationale);
 

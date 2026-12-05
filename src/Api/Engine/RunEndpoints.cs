@@ -11,6 +11,7 @@ using TokyoWS.Engine.Modules.Escalations.Contract;
 using TokyoWS.Engine.Modules.Evidence.Contract;
 using TokyoWS.Engine.Modules.Gates.Contract;
 using TokyoWS.Engine.Modules.Handoffs.Contract;
+using TokyoWS.Engine.Modules.Lessons.Contract;
 using TokyoWS.Engine.Modules.Notifications.Contract;
 using TokyoWS.Engine.Modules.Runs.Contract;
 using TokyoWS.Engine.Modules.Selection.Contract;
@@ -30,7 +31,8 @@ internal sealed record RunDetail(
     IReadOnlyList<HandoffRecord> Handoffs,
     IReadOnlyList<QuestionRecord> Questions,
     IReadOnlyList<FindingRecord> Findings,
-    IReadOnlyList<NotificationRecord> Notifications);
+    IReadOnlyList<NotificationRecord> Notifications,
+    IReadOnlyList<LessonRecord> Lessons);
 
 internal static class RunEndpoints
 {
@@ -66,7 +68,8 @@ internal static class RunEndpoints
                 await services.GetRequiredService<IHandoffs>().ForRunAsync(session, runId),
                 await services.GetRequiredService<IHandoffs>().QuestionsAsync(session, runId),
                 await services.GetRequiredService<IEvidence>().FindingsAsync(session, runId),
-                await services.GetRequiredService<INotifications>().ForRunAsync(session, runId)));
+                await services.GetRequiredService<INotifications>().ForRunAsync(session, runId),
+                await services.GetRequiredService<ILessons>().ForRunAsync(session, runId)));
         });
 
         runs.MapGet("/{runId}/timeline", async (string runId, long? after, Database database, ITimeline timeline, CancellationToken cancellationToken) =>
