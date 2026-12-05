@@ -178,7 +178,7 @@ export function layoutFlow(stages: StageDefinition[], ownerOf: (role: string) =>
     if (at < last) return stage.gateAfter ? humanize(stage.gateAfter) : null;
     return stage.gateAfter ? `${humanize(stage.gateAfter)} and completion` : "Operator confirms";
   };
-  const labels = stages.map(gateLabel);
+  const labels = stages.map((stage, at) => gateLabel(stage, at));
   const hasGate = labels.some((label) => label !== null);
   const midY = TOP + tallest / 2;
   const trackBottom = Math.max(midY + tallest / 2, hasGate ? midY + GATE_LABEL_OFFSET + GATE_LABEL_HEIGHT : 0);

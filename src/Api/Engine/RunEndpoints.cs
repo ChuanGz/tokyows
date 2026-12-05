@@ -200,7 +200,7 @@ internal static class RunEndpoints
         }
 
         var rootFull = Path.GetFullPath(reportsRoot);
-        var ticketSegment = Regex.Replace((ticketKey ?? "unknown").Trim(), "[^a-zA-Z0-9._-]+", "-").Trim('-', '.');
+        var ticketSegment = Regex.Replace((ticketKey ?? "unknown").Trim(), "[^a-zA-Z0-9._-]+", "-", RegexOptions.None, TimeSpan.FromSeconds(1)).Trim('-', '.');
         if (string.IsNullOrWhiteSpace(ticketSegment))
         {
             return [];

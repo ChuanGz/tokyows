@@ -48,7 +48,7 @@ internal sealed class ProcessRunner : IProcessRunner
 
         if (OperatingSystem.IsWindows() && (resolved.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase) || resolved.EndsWith(".bat", StringComparison.OrdinalIgnoreCase)))
         {
-            startInfo.FileName = "cmd.exe";
+            startInfo.FileName = Path.Combine(Environment.SystemDirectory, "cmd.exe");
             startInfo.ArgumentList.Add("/d");
             startInfo.ArgumentList.Add("/s");
             startInfo.ArgumentList.Add("/c");
