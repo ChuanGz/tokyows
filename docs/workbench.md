@@ -1,92 +1,104 @@
 # TokyoWS workbench
 
-Use the workbench to inspect workflow state and make decisions using the
-recorded evidence. Each view has a server-side feature flag that also controls
-whether the UI offers the view.
+The workbench is the control room for an agent team. Each view has a
+server-side flag that also controls whether the UI offers it. See
+[configuration](configuration.md#feature-flags) for the flag names.
+
+```mermaid
+flowchart LR
+    A["Pick work in Work or Runs"] --> B["Agents run the flow stages"]
+    B --> C{"Gate or question?"}
+    C -->|Yes| D["Operator decides in the run view"]
+    C -->|No| E["Stage reports and evidence"]
+    D --> B
+    E --> F["Growth proposes improvements"]
+    F --> G["Team, Skills, and Flow get a new version"]
+```
 
 ## Home
 
+Shows each flow stage with its runs, the agents that are working, and the
+items that need the operator first. Use it to decide where to look next.
+
+## Runs
+
 ```mermaid
 flowchart LR
-    A["Open Home"] --> B{"Home enabled?"}
-    B -->|On| C["Read recent persisted runs"]
-    C --> D["Count waiting, completed, and stopped runs"]
-    D --> E["Open the selected timeline"]
-    B -->|Off| F["Hide the page and reject its API"]
+    A["Start a run for a work item"] --> B["Follow stages, attempts, and timeline"]
+    B --> C{"Waiting for the operator?"}
+    C -->|Gate| D["Approve or reject with a note"]
+    C -->|Question| E["Answer or let the stand-in answer"]
+    C -->|Alert| F["Resolve, resume, or cancel"]
+    B --> G["Read reports, evidence, usage, and guidance"]
 ```
 
-The first screen helps an operator find approvals and stopped work. Counts use
-the latest 50 runs. The dashboard shows 12 entries and links to History when
-`Features__RunHistory` is enabled. Use `Features__Home` to enable the dashboard.
+The run page shows stage progress, attempts with their exchanges, evidence,
+stage reports, model usage, and Team Lead guidance. Control actions carry the
+run revision, so a stale page cannot overwrite a newer decision.
 
 ## Flow
 
-```mermaid
-flowchart LR
-    A["Inspect stages and the plan gate"] --> B["Choose whether to include feedback"]
-    B --> C{"Revision is current?"}
-    C -->|Yes| D["Save the version for new runs"]
-    C -->|No| E["Refresh and review the new version"]
-    D --> F["Existing runs use their saved flow"]
-```
+Edit stages, gates, and the agents that own each stage. The engine validates
+a draft before it saves a new revision. Running work keeps the revision it
+started with. Roll back to an earlier revision when needed.
 
-An operator can review stage order and the mandatory plan gate. The first
-editor supports changing the optional feedback stage. Approval stays before
-implementation. Use `Features__Flow` to enable this view and its API.
+## Knowledge
+
+Search workspace knowledge and read the Team Lead cards that agents use for
+decisions and conventions.
 
 ## Team
 
-```mermaid
-flowchart LR
-    A["Inspect each workflow role"] --> B["Choose its primary or backup seat"]
-    B --> C{"Roster revision is current?"}
-    C -->|Yes| D["Save the sample assignment"]
-    C -->|No| E["Refresh and review"]
-```
+Each agent has a name, a role, a provider, a model, and an effort level.
+Saving creates a new team version. The Team Lead appears last and answers
+agent questions when the stand-in is enabled.
 
-An operator keeps the roles covered and sees which sample seat is primary.
-Assignments live in the private data directory. Enable the roster using
-`Features__Team`.
+## Skills
 
-## Pool
+Read and edit the instructions each role uses. Every save keeps a version,
+and you can roll back.
 
-```mermaid
-flowchart LR
-    A["Set candidate availability"] --> B["Start a new workflow"]
-    B --> C{"First available replay candidate?"}
-    C -->|Found| D["Pin the route and record it in history"]
-    C -->|None| E["Show a retryable unavailable state"]
-```
+## Work
 
-An operator can take the primary replay candidate offline and see new runs
-route to the backup. This preview uses local replay candidates. Enable it with
-`Features__Pool`.
+Browse sprints from the configured work source, refine items with an agent,
+and plan which items to drop.
 
-## Office 3D
+## Connect
 
-```mermaid
-flowchart LR
-    A["Read sample team and recent runs"] --> B["Map approval, stopped, and completed states to stations"]
-    B --> C["Inspect a workstation and rotate the camera"]
-    B --> D["Read the workstation list if 3D is unavailable"]
-```
-
-A learner can see where work is waiting and which station last handled it.
-The office is read-only and uses original procedural geometry. Refresh the
-view after changing an assignment or completing a run. Enable it with
-`Features__Office`. The workstation list remains available without WebGL 2. The renderer and
-geometry load on demand when someone opens Office.
+Check each integration and repository, edit domain rules, and preview which
+domains a change touches.
 
 ## Growth
 
 ```mermaid
 flowchart LR
-    A["Open evidence from a stopped run"] --> B["Propose a change linked to its attempt"]
-    B --> C["Operator reviews the proposal"]
-    C -->|Accept| D["Keep the approval and evidence for follow-up"]
-    C -->|Reject| E["Keep the rejection and evidence for audit"]
+    A["Signals from runs"] --> B["Propose a change to a skill, agent, or flow"]
+    B --> C["Operator reviews the evidence"]
+    C -->|Accept| D["Apply as a new version"]
+    C -->|Reject| E["Keep the decision for audit"]
 ```
 
-Use a specific verification failure to explain what should change. A proposal
-keeps the evidence and the operator’s decision. Approval records intent for a
-future trial. Enable this view with `Features__Growth`.
+## Pool
+
+Set the providers and model tiers that agents may use, and check remaining
+quota where a quota command is configured.
+
+## Office 3D
+
+```mermaid
+flowchart LR
+    A["Read team, overview, and run timelines"] --> B["Map run state to visual states"]
+    B --> C["Show agents at desks with Name · Role labels"]
+    C --> D["Camera follows gates, handoffs, and active agents"]
+    B --> E["List agent status when WebGL 2 is unavailable"]
+```
+
+The Office is read-only and nothing depends on it. Each status shows an icon
+and text, never colour alone. Camera modes are Cinematic, Follow, and Manual.
+When the system asks for reduced motion, the camera stays on the Manual
+overview. The renderer loads only when someone opens the Office.
+
+## Settings
+
+Runs environment checks for tools, folders, agent CLIs, and integrations, and
+shows what to fix.

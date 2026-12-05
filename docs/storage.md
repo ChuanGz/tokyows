@@ -1,41 +1,59 @@
 # Local storage
 
-The workbench keeps runs, timelines, decisions, and configuration versions in
-one SQLite database. The relations between them are explicit, so an operator
-can trust that every piece of evidence belongs to a recorded run and attempt.
+TokyoWS keeps its state in two SQLite databases under `Data__Directory`. Both
+survive restarts and stay outside Git.
+
+| Database | Owner | Holds |
+| --- | --- | --- |
+| `playground.db` | Playground and run history | Replayed runs, their timelines, and plan decisions. |
+| `tokyows.db` | Engine | Runs, stages, attempts, gates, decisions, evidence, the event log, jobs, and versions of the flow, team, pool, skills, and connections. |
+
+## Playground
 
 ```mermaid
 erDiagram
     runs ||--o{ run_events : "records"
     runs ||--o{ run_decisions : "gates"
-    run_events ||--o| growth_proposals : "failed attempt"
-    runs ||--o{ growth_proposals : "source run"
-    team_versions ||--|{ team_seats : "assigns"
-    pool_versions ||--|{ pool_candidates : "offers"
-    flow_versions {
-        int revision
-        bool feedback
-    }
 ```
 
 ```mermaid
 flowchart LR
-    A["Request reaches a feature"] --> B["Open the database and apply pending migrations"]
-    B --> C["Run the feature in one transaction"]
-    C -->|Success| D["Commit state, timeline, and evidence together"]
+    A["Request reaches the playground"] --> B["Open the database and apply pending migrations"]
+    B --> C["Run the change in one transaction"]
+    C -->|Success| D["Commit state, timeline, and decision together"]
     C -->|Storage fails| E["Roll back and return a retryable 503"]
 ```
 
+## Engine
+
+```mermaid
+erDiagram
+    flow_versions ||--o{ flow_revisions : "revises"
+    runs ||--o{ stage_entries : "enters"
+    runs ||--o{ stage_attempts : "tries"
+    runs ||--o{ gates : "pauses at"
+    runs ||--o{ decisions : "records"
+    runs ||--o{ evidence : "keeps"
+    runs ||--o{ event_log : "timeline"
+    runs ||--o{ jobs : "queues"
+    runs ||--o{ usage_calls : "meters"
+```
+
+Each engine module declares its own tables. A run ID links a module’s rows to
+the run, and the event log is the run timeline. Each state change writes its
+event in the same transaction. Only flow revisions declare a foreign key so
+far. Declaring the remaining relations is planned follow-up work.
+
 | Decision | Value |
 | --- | --- |
-| Store the database as `tokyows.db` under `Data__Directory` | Local data stays outside Git and survives restarts. |
-| Let each feature declare its own tables | A feature owns its schema. A change to one feature does not affect the other features. |
-| Record applied migrations in `schema_migrations` | A newer build upgrades an existing database in order. It never reapplies a step. |
-| Save Team, Pool, and Flow as new revisions | Earlier revisions stay readable for audit. A stale revision returns a conflict. |
-| Link a Growth proposal to its attempt with a foreign key | A proposal cannot exist without the failed attempt it explains. |
-| Keep the run report and sample definition as JSON columns | A pending run resumes with the definition it started with, even after the fixture changes. |
-| Enable WAL and foreign keys, and disable connection pooling | Readers continue during writes, the database enforces relations, and the file is released when a request ends. |
+| Let each module declare its own tables | A module owns its schema. A change to one module does not affect the others. |
+| Playground: record applied migrations in `schema_migrations`. Engine: apply idempotent `CREATE ... IF NOT EXISTS` schemas at start. | A newer build upgrades an existing database without reapplying a step. |
+| Save the flow, team, pool, skills, and domain rules as new versions | Earlier versions stay readable for audit. A stale version returns a conflict. |
+| Keep reports and definitions as JSON columns | A pending run resumes with the definition it started with. |
+| Enable WAL and foreign keys in both databases | Readers continue during writes, and SQLite enforces every declared relation. |
+| Release the engine database file when the host stops | Tests and restarts can delete or move the data folder. |
 
-Earlier previews stored JSON snapshots in `runs/`, `team/`, `pool/`, `flow/`, and
-`growth/`. They are not imported. Start with an empty `Data__Directory`, or
-delete those folders after moving to this version.
+Earlier previews kept Team, Pool, Flow, and Growth tables in the playground
+database. The engine now owns those features, and the playground migrations
+create only the run tables. Start with an empty `Data__Directory` when you
+move from an earlier preview.

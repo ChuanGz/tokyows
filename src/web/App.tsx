@@ -1,225 +1,143 @@
-import { useEffect, useRef, useState } from "react";
-import { decideRun, FeatureDisabledError, loadFlags, loadSamples, startRun } from "./api";
-import type { Flags, Report, Sample, WorkflowRun } from "./api";
-import { TeamPage } from "./TeamPage";
-import { PoolPage } from "./PoolPage";
-import { OfficePage } from "./OfficePage";
-import { GrowthPage } from "./GrowthPage";
-import { FlowPage } from "./FlowPage";
-import { HomePage } from "./HomePage";
-import { HistoryPage, workflowState } from "./history";
+import { Component, lazy, Suspense, useEffect, useState } from "react";
+import type { ErrorInfo, ReactNode } from "react";
+import { loadFlags } from "./api";
+import type { Flags } from "./api";
+import { engine } from "./engine-client/client";
+import { usePolling } from "./engine-client/usePolling";
+import { ConnectPage } from "./features/connect/pages/ConnectPage";
+import { FlowPage } from "./features/flow/pages/FlowPage";
+import { GrowthPage } from "./features/growth/pages/GrowthPage";
+import { HomePage } from "./features/dashboard/pages/HomePage";
+import { KnowledgePage } from "./features/knowledge/pages/KnowledgePage";
+import { PoolPage } from "./features/pool/pages/PoolPage";
+import { RunListPage } from "./features/run/pages/RunListPage";
+import { RunPage } from "./features/run/pages/RunPage";
+import { SettingsPage } from "./features/checks/SettingsPage";
+import { SkillsPage } from "./features/skills/pages/SkillsPage";
+import { TeamPage } from "./features/team/pages/TeamPage";
+import { WorkPage } from "./features/work/pages/WorkPage";
+import { HistoryPage } from "./history";
+import { PlaygroundPage, Status } from "./PlaygroundPage";
 import { useResource } from "./resource";
 
-const pages = [
-  { key: "home", label: "Home" },
-  { key: "workflowPlayground", label: "Playground" },
-  { key: "runHistory", label: "Run history" },
-  { key: "flow", label: "Flow" },
-  { key: "team", label: "Team" },
-  { key: "pool", label: "Pool" },
-  { key: "office", label: "Office 3D" },
-  { key: "growth", label: "Growth" },
-] as const;
+const OfficePage = lazy(() => import("./features/office/OfficePage"));
+
+interface Section {
+  key: string;
+  label: string;
+  flag: keyof Flags;
+  page: (id: string | undefined) => ReactNode;
+}
+
+const sections: Section[] = [
+  { key: "home", label: "Home", flag: "home", page: () => <HomePage /> },
+  { key: "runs", label: "Runs", flag: "runs", page: (id) => id ? <RunPage runId={id} /> : <RunListPage /> },
+  { key: "flow", label: "Flow", flag: "flow", page: () => <FlowPage /> },
+  { key: "knowledge", label: "Knowledge", flag: "knowledge", page: () => <KnowledgePage /> },
+  { key: "team", label: "Team", flag: "team", page: () => <TeamPage /> },
+  { key: "skills", label: "Skills", flag: "skills", page: () => <SkillsPage /> },
+  { key: "work", label: "Work", flag: "work", page: () => <WorkPage /> },
+  { key: "connect", label: "Connect", flag: "connect", page: () => <ConnectPage /> },
+  { key: "growth", label: "Growth", flag: "growth", page: () => <GrowthPage /> },
+  { key: "pool", label: "Pool", flag: "pool", page: () => <PoolPage /> },
+  { key: "office", label: "Office", flag: "office", page: () => <Suspense fallback={<p role="status">Loading the Office…</p>}><OfficePage /></Suspense> },
+  { key: "playground", label: "Playground", flag: "workflowPlayground", page: () => <PlaygroundPage /> },
+  { key: "history", label: "Run history", flag: "runHistory", page: (id) => <HistoryPage initialId={id ?? ""} /> },
+  { key: "settings", label: "Settings", flag: "settings", page: () => <SettingsPage /> },
+];
+
+const engineFlags: (keyof Flags)[] = ["home", "runs", "flow", "knowledge", "team", "skills", "work", "connect", "growth", "pool", "office", "settings"];
+
+function readRoute(): string[] {
+  return window.location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
+}
+
+function useRoute(): string[] {
+  const [route, setRoute] = useState(readRoute);
+  useEffect(() => {
+    const onChange = () => { setRoute(readRoute()); };
+    window.addEventListener("hashchange", onChange);
+    return () => { window.removeEventListener("hashchange", onChange); };
+  }, []);
+  return route;
+}
 
 export function App() {
   const { state, refresh } = useResource(loadFlags);
-  return (
-    <>
-      <header className="masthead">
-        <div className="frame"><Brand /> <span>TokyoWS</span></div>
-      </header>
-      <main className="frame">
-        {state.kind === "loading" && <p className="panel" role="status">Loading TokyoWS…</p>}
-        {state.kind === "error" && <Status title="Couldn’t load work items" action={refresh} />}
-        {state.kind === "ready" && <Workspace flags={state.value} refresh={refresh} />}
-      </main>
-    </>
-  );
+  if (state.kind === "loading") return <p className="main" role="status">Loading TokyoWS…</p>;
+  if (state.kind !== "ready") return <main className="main"><Status title="Couldn’t load work items" action={refresh} /></main>;
+  return <Shell flags={state.value} refresh={refresh} />;
 }
 
-function Workspace({ flags, refresh }: { flags: Flags; refresh: () => void }) {
-  const [selected, select] = useState<keyof Flags>("home");
-  const [historyId, openHistory] = useState("");
-
-  function showRun(id: string) {
-    openHistory(id);
-    select("runHistory");
-  }
-  const enabled = pages.filter((page) => flags[page.key]);
-  const active = enabled.find((page) => page.key === selected) ?? enabled[0];
-  if (!active) return <Status title="Workflow playground is turned off" action={refresh} />;
-  const panels = {
-    home: <HomePage onOpenHistory={flags.runHistory ? showRun : undefined} />,
-    runHistory: <HistoryPage initialId={historyId} />,
-    workflowPlayground: <PlaygroundPage />,
-    flow: <FlowPage />,
-    growth: <GrowthPage />,
-    office: <OfficePage />,
-    pool: <PoolPage />,
-    team: <TeamPage />,
-  };
+function Shell({ flags, refresh }: { flags: Flags; refresh: () => void }) {
+  const [section, id] = useRoute();
+  const enabled = sections.filter((item) => flags[item.flag]);
+  const fallback = enabled[0];
+  if (!fallback) return <main className="main"><Status title="Workflow playground is turned off" action={refresh} /></main>;
+  const active = enabled.find((item) => item.key === section) ?? fallback;
+  const known = section === undefined || enabled.some((item) => item.key === section);
 
   return (
-    <>
-      <nav className="workspace-nav" aria-label="Workspace">
-        {enabled.map((page) => (
-          <button key={page.key} className="nav-item" type="button" aria-pressed={page.key === active.key}
-            onClick={() => { select(page.key); }}>{page.label}</button>
-        ))}
-      </nav>
-      {panels[active.key]}
-    </>
-  );
-}
-
-function PlaygroundPage() {
-  const [disabled, disable] = useState(false);
-  const { state, refresh } = useResource(loadSamples);
-  function checkAgain() {
-    disable(false);
-    refresh();
-  }
-
-  if (disabled || state.kind === "disabled") return <Status title="Workflow playground is turned off" action={checkAgain} />;
-  if (state.kind === "loading") return <p className="panel" role="status">Loading work items…</p>;
-  if (state.kind === "error") return <Status title="Couldn’t load work items" action={checkAgain} />;
-
-  return (
-    <>
-      <section className="intro" aria-labelledby="title">
-        <h1 id="title">Agent Workflow Playground</h1>
-        <p>Pick a work item, review the plan, and follow the workflow. The playground replays recorded sample results.</p>
-      </section>
-      <Playground samples={state.value} onDisabled={() => { disable(true); }} />
-    </>
-  );
-}
-
-function Playground({ samples, onDisabled }: { samples: Sample[]; onDisabled: () => void }) {
-  const [selected, select] = useState("");
-  const [run, setRun] = useState<WorkflowRun | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const active = useRef<AbortController>(null);
-  useEffect(() => () => { active.current?.abort(); }, []);
-
-  const sample = samples.find((item) => item.id === selected) ?? samples[0];
-  const gate = run?.report.gate;
-  if (!sample) return <p className="panel">There are no sample work items.</p>;
-
-  async function perform(action: (signal: AbortSignal) => Promise<WorkflowRun>) {
-    const request = new AbortController();
-    active.current?.abort();
-    active.current = request;
-    setBusy(true);
-    setFailed(false);
-    try {
-      const result = await action(request.signal);
-      if (!request.signal.aborted) setRun(result);
-    } catch (error) {
-      if (request.signal.aborted) return;
-      if (error instanceof FeatureDisabledError) {
-        onDisabled();
-        return;
-      }
-      setFailed(true);
-    } finally {
-      if (!request.signal.aborted) setBusy(false);
-    }
-  }
-
-  function selectSample(id: string) {
-    select(id);
-    setRun(null);
-    setFailed(false);
-  }
-
-  return (
-    <div className="workspace">
-      <section className="panel samples" aria-labelledby="samples">
-        <h2 id="samples">Sample work items</h2>
-        <div className="sample-list">
-          {samples.map((item) => (
-            <button className="sample" key={item.id} type="button" aria-pressed={item.id === sample.id}
-              disabled={busy} onClick={() => { selectSample(item.id); }}>
-              <strong>{item.title}</strong><small>{item.project}</small>
-            </button>
-          ))}
+    <div className="shell">
+      <nav className="nav" aria-label="Main">
+        <div className="nav-brand">
+          TokyoWS
+          <small>Engineering team control room</small>
         </div>
-      </section>
-      <section className="panel work-item" aria-labelledby="work-item">
-        <p className="project">{sample.project}</p>
-        <h2 id="work-item">{sample.title}</h2>
-        <p className="request">{sample.request}</p>
-        <button className="primary" type="button" disabled={busy || Boolean(gate)}
-          onClick={() => { void perform((signal) => startRun(sample.id, signal)); }}>
-          Start workflow
-        </button>
-      </section>
-      <section className="panel report" aria-labelledby="report" aria-busy={busy}>
-        <h2 id="report">Run timeline</h2>
-        <RunTimeline report={run?.report} busy={busy} failed={failed} />
-        {run && gate && (
-          <div className="actions">
-            <button className="primary" type="button" disabled={busy}
-              onClick={() => { void perform((signal) => decideRun(run.id, gate, true, signal)); }}>
-              Approve plan
-            </button>
-            <button className="outline" type="button" disabled={busy}
-              onClick={() => { void perform((signal) => decideRun(run.id, gate, false, signal)); }}>
-              Reject plan
-            </button>
-          </div>
-        )}
-      </section>
-    </div>
-  );
-}
-
-function Status({ title, action }: { title: string; action: () => void }) {
-  return (
-    <section className="panel message">
-      <h2 role="status">{title}</h2>
-      <button type="button" className="outline" onClick={action}>Check again</button>
-    </section>
-  );
-}
-
-function RunTimeline({ report, busy, failed }: { report: Report | undefined; busy: boolean; failed: boolean }) {
-  if (!report && !busy && !failed) return <p>Start a workflow to see its stages here.</p>;
-  return (
-    <div aria-live="polite">
-      {busy && <p>Running the next stages…</p>}
-      {failed && <p>Couldn’t complete the request. Try again.</p>}
-      {report && <RunResult report={report} />}
-    </div>
-  );
-}
-
-function RunResult({ report }: { report: Report }) {
-  const outcomeClass = report.state === "passed" ? "outcome passed" : "outcome needs-work";
-  return (
-    <>
-      <p className={outcomeClass} role="status">{workflowState[report.state]}</p>
-      <ol className="checks">
-        {report.steps.map((step) => (
-          <li key={step.key}>
-            <strong>{step.label}</strong>
-            <span>{step.result.detail}</span>
-            <small>{step.result.passed ? "Completed" : "Stopped"}</small>
-          </li>
+        {enabled.map((item) => (
+          <a key={item.key} href={`#/${item.key}`} aria-current={item.key === active.key ? "page" : undefined}>
+            {item.label}
+          </a>
         ))}
-      </ol>
-    </>
+        {engineFlags.some((flag) => flags[flag]) && <EngineStatus />}
+      </nav>
+      <main className="main">
+        <ErrorBoundary key={`${active.key}/${id ?? ""}`}>
+          {known ? active.page(id) : <p>Page not found. <a href="#/">Go to {fallback.label}</a>.</p>}
+        </ErrorBoundary>
+      </main>
+    </div>
   );
 }
 
-function Brand() {
+function EngineStatus() {
+  const health = usePolling(engine.health, "", 15000);
+  const problems = health.data ? [...health.data.flowProblems, ...health.data.teamProblems] : [];
   return (
-    <svg viewBox="0 0 28 28" width="28" height="28" fill="none" aria-hidden="true">
-      <rect x="1" y="1" width="26" height="26" rx="8" fill="currentColor" />
-      <path d="M7 17l4 4 10-13M7 11h6" stroke="#172e29" strokeWidth="2"
-        strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
+    <div className="nav-footer">
+      {health.error && <span>Engine not reachable</span>}
+      {health.data && (
+        <span title={problems.map((problem) => `${problem.subject}: ${problem.message}`).join("\n")}>
+          {health.data.operator}
+          <br />
+          Engine {health.data.status}
+        </span>
+      )}
+    </div>
   );
+}
+
+class ErrorBoundary extends Component<{ children: ReactNode }, { error?: Error }> {
+  override state: { error?: Error } = {};
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  override componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error(error, info.componentStack);
+  }
+
+  override render() {
+    if (this.state.error) {
+      return (
+        <div className="error-page">
+          <h1>This screen failed to render</h1>
+          <p className="muted">{this.state.error.message}</p>
+          <a href="#/">Back to the first screen</a>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
 }
