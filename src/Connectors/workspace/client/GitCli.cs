@@ -15,9 +15,15 @@ internal static class GitCli
 
     public static async Task<GitOutcome> WithIndexAsync(string? index, string workingDirectory, CancellationToken cancellationToken, params string[] arguments)
     {
+        var git = LocateGit();
+        if (git is null)
+        {
+            return new GitOutcome(-1, string.Empty, "git could not start: it was not found on PATH.");
+        }
+
         var startInfo = new ProcessStartInfo
         {
-            FileName = "git",
+            FileName = git,
             WorkingDirectory = workingDirectory,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -54,5 +60,23 @@ internal static class GitCli
         var error = process.StandardError.ReadToEndAsync(cancellationToken);
         await process.WaitForExitAsync(cancellationToken);
         return new GitOutcome(process.ExitCode, await output, await error);
+    }
+
+    private static string? LocateGit()
+    {
+        var names = OperatingSystem.IsWindows() ? new[] { "git.exe", "git.cmd" } : new[] { "git" };
+        foreach (var directory in (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+        {
+            foreach (var name in names)
+            {
+                var candidate = Path.GetFullPath(Path.Combine(directory, name));
+                if (File.Exists(candidate))
+                {
+                    return candidate;
+                }
+            }
+        }
+
+        return null;
     }
 }
