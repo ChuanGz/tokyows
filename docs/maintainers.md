@@ -47,5 +47,18 @@ license rights before scoring.
 Merge with a conventional title and an approved public identity. The existing
 Apache license commit is retained as the repository root.
 
+Commits that GitHub creates, such as web edits and merges, pass the history
+check when their author email is an allowlisted noreply address. In the
+maintainer's GitHub email settings, keep the email address private so web
+commits use the `users.noreply.github.com` address. Give every web commit a
+`type(scope): outcome` title. Merge with **Create a merge commit**, with the
+merge commit title set to the PR title and a blank message.
+
+The history check reads every snapshot for private terms and secrets. It checks
+author, committer, and message only for commits that are not yet published.
+CI treats the PR base or the previous push as published, and the pre-push hook
+uses the remote branch or `origin/main`. Commits already on `main` cannot be
+rewritten, so they need no exception list.
+
 Use the feature flag to disable an affected feature. If reverting a commit,
 check its rollback notes and preserve all checks on the restored version.

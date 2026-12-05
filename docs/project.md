@@ -79,7 +79,7 @@
 | Install hooks | `git config core.hooksPath .githooks` |
 | Use the commit template | `git config commit.template .gitmessage` |
 | Check a staged candidate | `./scripts/check-public staged` |
-| Check every committed snapshot | `./scripts/check-public history` |
+| Check every committed snapshot | `./scripts/check-public history [ref] [published-ref]` |
 | Verify source, comments, and build checks | `./scripts/verify` |
 | Verify the core workflow | `dotnet test --configuration Release` |
 | Start the local workbench API | `./scripts/start-workbench` |

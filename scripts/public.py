@@ -3,23 +3,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-PUBLIC_METADATA_EXCEPTIONS = {
-    # Public license root.
-    "24076c73f16be925dfa7e5fe5ce7f3ce79278c996e21695fd00bf06e72cf1852",
-    # GitHub-generated merge of PR #4, already published on main.
-    "ac4a3a91dcb83ec0798cc72a0025bb8e81bdfb47cf6a8e1c9d8ffe9d726926e4",
-    # GitHub-generated merge of PR #5, already published on agent/full-migration.
-    "eb5696198c94846faf964f5dcc33bb881422b7ef042fb88b4224d45ccfb89b66",
-    # GitHub-generated merge of PR #6, already published on main.
-    "90ac6eb93c4459829e19582daa127e0340e94b469c4f52784589f4e27733623c",
-    # GitHub-generated merge of PR #8, already published on main.
-    "e1f9c267489cba3c6866b86ef37e85031418ebe08b47f71ab77061a6e3bdefdf",
-    # GitHub-generated merge of PR #13, already published on main.
-    "8af7dbb02f334689d50742eac0ba4a5695fa92dda00169dc0e8629d56a615f95",
-    # GitHub-generated merge of PR #20, already published on main.
-    "759322bf6ec25b8f73554298e4efc3076f9355eb6660e19b368f4acf6c5e4e91",
-}
-GITHUB_MERGE_COMMITTER = ("GitHub", "noreply@github.com")
+GITHUB_COMMITTER = ("GitHub", "noreply@github.com")
 
 ROOT_FILES = {
     ".editorconfig", ".gitattributes", ".gitignore", ".gitmessage", ".node-version",
@@ -57,6 +41,7 @@ PUBLIC_IDENTITIES = {
     ("TokyoWS Agent", "tokyows-agent@users.noreply.github.com"),
     ("tokyows-repo-agent[bot]", "365116892+tokyows-repo-agent[bot]@users.noreply.github.com"),
 }
+PUBLIC_EMAILS = {email for _, email in PUBLIC_IDENTITIES}
 
 
 def git(*args):
@@ -132,6 +117,19 @@ def check_message(message, terms):
         fail("commit trailers must not publish personal identity")
 
 
+def commit_id(value):
+    if not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", value):
+        fail("history requires a full Git commit ID")
+    return value
+
+
+def reachable(revision):
+    commits = subprocess.check_output(
+        ["git", "rev-list", "--stdin", "--"], input=f"{revision}\n".encode()
+    )
+    return commits.decode().splitlines()
+
+
 def main():
     command = sys.argv[1]
     terms = private_terms()
@@ -143,24 +141,21 @@ def main():
         return
     if command != "history":
         fail("unknown check mode")
-    revision = sys.argv[2]
-    if not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", revision):
-        fail("history requires a full Git commit ID")
-    commits = subprocess.check_output(
-        ["git", "rev-list", "--stdin", "--"], input=f"{revision}\n".encode()
-    )
+    revision = commit_id(sys.argv[2])
+    published = set(reachable(commit_id(sys.argv[3]))) if len(sys.argv) > 3 else set()
     seen = set()
-    for commit in commits.decode().splitlines():
+    for commit in reachable(revision):
         check_tree(git("ls-tree", "-rz", commit), terms, seen)
-        if commit in PUBLIC_METADATA_EXCEPTIONS:
+        if commit in published:
             continue
-        info = git("show", "-s", "--format=%an%x00%ae%x00%cn%x00%ce%x00%P%x00%B", commit)
-        author, author_email, committer, committer_email, parents, message = info.split(b"\0", 5)
-        if (author.decode(), author_email.decode()) not in PUBLIC_IDENTITIES:
-            fail("commit author is outside the public allowlist")
+        info = git("show", "-s", "--format=%an%x00%ae%x00%cn%x00%ce%x00%B", commit)
+        author, author_email, committer, committer_email, message = info.split(b"\0", 4)
         committer_identity = (committer.decode(), committer_email.decode())
-        is_github_merge = len(parents.split()) == 2 and committer_identity == GITHUB_MERGE_COMMITTER
-        if committer_identity not in PUBLIC_IDENTITIES and not is_github_merge:
+        made_on_github = committer_identity == GITHUB_COMMITTER
+        public_github_author = made_on_github and author_email.decode() in PUBLIC_EMAILS
+        if (author.decode(), author_email.decode()) not in PUBLIC_IDENTITIES and not public_github_author:
+            fail("commit author is outside the public allowlist")
+        if committer_identity not in PUBLIC_IDENTITIES and not made_on_github:
             fail("committer is outside the public allowlist")
         check_message(message, terms)
 

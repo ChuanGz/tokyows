@@ -6,5 +6,9 @@ while read -r local_ref local_oid remote_ref remote_oid; do
         refs/heads/*) ;;
         *) echo 'Only branch refs are permitted by this publishing hook.' >&2; exit 1 ;;
     esac
-    ./scripts/check-public history "$local_oid"
+    published=$remote_oid
+    if test -z "$(printf '%s' "$published" | tr -d 0)"; then
+        published=$(git rev-parse --verify --quiet refs/remotes/origin/main || true)
+    fi
+    ./scripts/check-public history "$local_oid" "$published"
 done

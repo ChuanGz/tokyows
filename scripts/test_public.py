@@ -4,6 +4,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 
 SCRIPT = Path(__file__).with_name("public.py").resolve()
@@ -40,9 +41,17 @@ class PublicGuardTests(unittest.TestCase):
         )
         return result.returncode, result.stderr
 
-    def check_history(self):
-        revision = self.git("rev-parse", "HEAD").stdout.decode().strip()
-        return self.check("history", revision)
+    def head(self):
+        return self.git("rev-parse", "HEAD").stdout.decode().strip()
+
+    def check_history(self, published=None):
+        return self.check("history", self.head(), *([published] if published else []))
+
+    def commit_as(self, name, email, content):
+        self.write("README.md", content)
+        self.git("add", "README.md")
+        self.git("-c", f"user.name={name}", "-c", f"user.email={email}", "commit", "-qm", "docs(readme): add synthetic test label")
+        return self.head()
 
     def test_history_requires_a_full_commit_id(self):
         code, output = self.check("history", "HEAD")
@@ -112,6 +121,72 @@ class PublicGuardTests(unittest.TestCase):
         self.git("config", "user.name", "Synthetic Human")
         self.git("commit", "-qm", "docs(readme): add synthetic test label")
         self.assertEqual(self.check_history()[0], 1)
+
+    def test_github_merge_requires_an_allowlisted_public_author_email(self):
+        self.write("README.md", "# Goal tracker")
+        self.git("add", "README.md")
+        self.git("commit", "-qm", "docs(readme): add synthetic test label")
+        base = self.git("rev-parse", "HEAD").stdout.decode().strip()
+        self.write("README.md", "# Updated goal tracker")
+        self.git("commit", "-qam", "docs(readme): update synthetic test label")
+        feature = self.git("rev-parse", "HEAD").stdout.decode().strip()
+        for email, expected in (
+            ("11769112+ChuanGz@users.noreply.github.com", 0),
+            ("owner@example.test", 1),
+        ):
+            with self.subTest(email=email), patch.dict(os.environ, {
+                "GIT_AUTHOR_NAME": "Repository Owner",
+                "GIT_AUTHOR_EMAIL": email,
+                "GIT_COMMITTER_NAME": "GitHub",
+                "GIT_COMMITTER_EMAIL": "noreply@github.com",
+            }):
+                merge = self.git(
+                    "commit-tree", f"{feature}^{{tree}}", "-p", base, "-p", feature,
+                    "-m", "fix(repo): merge synthetic public change",
+                ).stdout.decode().strip()
+                self.git("update-ref", "HEAD", merge)
+                self.assertEqual(self.check_history()[0], expected)
+
+    def test_github_web_edit_requires_an_allowlisted_public_author_email(self):
+        self.commit_as("TokyoWS Agent", "tokyows-agent@users.noreply.github.com", "# Goal tracker")
+        for email, expected in (
+            ("11769112+ChuanGz@users.noreply.github.com", 0),
+            ("owner@example.test", 1),
+        ):
+            with self.subTest(email=email), patch.dict(os.environ, {
+                "GIT_COMMITTER_NAME": "GitHub",
+                "GIT_COMMITTER_EMAIL": "noreply@github.com",
+            }):
+                self.commit_as("Repository Owner", email, f"# Edited on the web by {expected}")
+                self.assertEqual(self.check_history()[0], expected)
+                self.git("reset", "-q", "--hard", "HEAD~1")
+
+    def test_public_email_with_a_local_committer_still_needs_the_public_name(self):
+        self.commit_as("Repository Owner", "11769112+ChuanGz@users.noreply.github.com", "# Goal tracker")
+        self.assertEqual(self.check_history()[0], 1)
+
+    def test_published_commits_skip_metadata_but_new_commits_are_checked(self):
+        published = self.commit_as("Synthetic Human", "human@example.test", "# Goal tracker")
+        self.assertEqual(self.check_history()[0], 1)
+        self.assertEqual(self.check_history(published), (0, ""))
+        self.commit_as("TokyoWS Agent", "tokyows-agent@users.noreply.github.com", "# Updated goal tracker")
+        self.assertEqual(self.check_history(published), (0, ""))
+        self.commit_as("Synthetic Human", "human@example.test", "# Goal tracker again")
+        self.assertEqual(self.check_history(published)[0], 1)
+
+    def test_published_commits_still_have_their_content_checked(self):
+        terms = "Willow Exampleperson"
+        self.write(".local/private-terms.txt", terms)
+        published = self.commit_as("TokyoWS Agent", "tokyows-agent@users.noreply.github.com", terms)
+        code, output = self.check_history(published)
+        self.assertEqual(code, 1)
+        self.assertNotIn(terms, output)
+
+    def test_published_revision_must_be_a_full_commit_id(self):
+        self.commit_as("TokyoWS Agent", "tokyows-agent@users.noreply.github.com", "# Goal tracker")
+        code, output = self.check_history("HEAD")
+        self.assertEqual(code, 1)
+        self.assertIn("full Git commit ID", output)
 
     @unittest.skipUnless(hasattr(os, "symlink"), "requires symbolic links")
     def test_symbolic_link_is_blocked(self):

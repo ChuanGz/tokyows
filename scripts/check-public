@@ -18,11 +18,17 @@ case "${1:-}" in
     history)
         git_ref=${2:-HEAD}
         git_oid=$(git rev-parse --verify --end-of-options "$git_ref^{commit}")
-        "$python_command" scripts/public.py history "$git_oid"
+        published_ref=${3:-}
+        if test -n "$published_ref" && test -n "$(printf '%s' "$published_ref" | tr -d 0)"; then
+            published_oid=$(git rev-parse --verify --end-of-options "$published_ref^{commit}")
+            "$python_command" scripts/public.py history "$git_oid" "$published_oid"
+        else
+            "$python_command" scripts/public.py history "$git_oid"
+        fi
         gitleaks git --log-opts="$git_oid" --redact=100 --no-banner --log-level=error
         ;;
     *)
-        echo 'Usage: scripts/check-public message|staged|history [ref]' >&2
+        echo 'Usage: scripts/check-public message|staged|history [ref] [published-ref]' >&2
         exit 2
         ;;
 esac
