@@ -80,6 +80,17 @@ duplicates removed and core IDs reserved. Existing run records, custom skills,
 and version history are unchanged. The existing response schemas carry the
 participants, evidence, decisions, and next action.
 
+### Analyst and Architect cores
+
+Ren always receives `analyst-core` and Rei always receives `architect-core`
+(version `core-1`). The Analyst verifies claims against knowledge and source,
+preserves thresholds and exceptions, and raises a sourced operator question
+when an unresolved rule such as `total = 0` changes the outcome. The Architect
+carries each approved decision into one versioned shared contract that both
+engineers receive, maps every criterion to an owner and a check, and returns an
+unsatisfiable criterion to Analyze. Permissions, response schemas, short paths,
+custom skill assignments, and run evidence are unchanged.
+
 ### Verifier core and custom skills
 
 The Verifier role always receives the mandatory core `verifier-core`
