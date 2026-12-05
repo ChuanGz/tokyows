@@ -26,5 +26,12 @@ flowchart TD
 The server reads `Features__GoalWorkflow`, with missing or invalid values
 treated as off. Use the documented run command to enable the demo. The API
 handles only bundled sample IDs and returns structured results in memory.
+The UI reads availability before fetching the goals. If the server disables the
+feature while the page is open, the next run hides the control and shows the
+unavailable state. Retry availability from that screen.
+
+Vite forwards the `/api/` route to the backend. The dev-server regression test
+checks that the frontend module `api.ts` still loads locally.
+
 Turn the flag off to disable the feature. There is no persisted demo state
 to migrate on rollback.

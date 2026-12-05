@@ -8,5 +8,8 @@ The project is provided as is, without a commitment to support, maintenance, or
 bug fixes. You are responsible for evaluating and operating your own deployment.
 See the [license](LICENSE) for the applicable terms.
 
+The [Goal Tracker playground](docs/goal-workflow.md) runs an end-to-end workflow
+using two synthetic goals. Start the API and frontend using [How to run](docs/project.md#how-to-run).
+
 See [project tables](docs/project.md), [security reporting](SECURITY.md), and
 [maintainer setup](docs/maintainers.md).
