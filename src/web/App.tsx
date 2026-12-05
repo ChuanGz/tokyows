@@ -15,10 +15,10 @@ const pages = [
   { key: "workflowPlayground", label: "Playground" },
   { key: "runHistory", label: "Run history" },
   { key: "flow", label: "Flow" },
-  { key: "growth", label: "Growth" },
   { key: "team", label: "Team" },
   { key: "pool", label: "Pool" },
   { key: "office", label: "Office 3D" },
+  { key: "growth", label: "Growth" },
 ] as const;
 
 export function App() {

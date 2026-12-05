@@ -74,7 +74,8 @@ flowchart LR
 A learner can see where work is waiting and which station last handled it.
 The office is read-only and uses original procedural geometry. Refresh the
 view after changing an assignment or completing a run. Enable it with
-`Features__Office`. The workstation list remains available without WebGL 2.
+`Features__Office`. The workstation list remains available without WebGL 2. The renderer and
+geometry load on demand when someone opens Office.
 
 ## Growth
 
