@@ -1,0 +1,21 @@
+[
+  {
+    "id": "reading-corner",
+    "title": "Set up a reading corner",
+    "summary": "Make a quiet spot for evening reading.",
+    "milestones": [
+      { "title": "Choose a spot", "complete": true },
+      { "title": "Set up a lamp", "complete": true },
+      { "title": "Pick a book", "complete": false }
+    ]
+  },
+  {
+    "id": "balcony-garden",
+    "title": "Start a balcony garden",
+    "summary": "Grow two herbs in small pots.",
+    "milestones": [
+      { "title": "Choose two herbs", "complete": false },
+      { "title": "Prepare the pots", "complete": false }
+    ]
+  }
+]
