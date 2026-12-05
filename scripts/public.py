@@ -31,7 +31,7 @@ SUFFIXES = {
 }
 JSON_FILES = {
     "package.json", "package-lock.json", "packages.lock.json", "tsconfig.json",
-    "goal-tracker.json",
+    "goal-tracker.json", "goal-tracker-sprint.json",
 }
 BLOCKED_PARTS = {
     "data", ".local", "bin", "obj", "dist", "node_modules", "coverage", "testresults",

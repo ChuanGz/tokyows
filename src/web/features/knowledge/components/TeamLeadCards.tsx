@@ -13,9 +13,9 @@ const cards = [
     tags: ["Decision log", "Acceptance criteria", "Escalation"],
   },
   {
-    title: "Goal Tracker sample",
-    summary: "Run the Goal Tracker demo to watch one work item move from analysis through review with scripted Agent replies.",
-    tags: ["Goal Tracker", "Demo mode", "End to end"],
+    title: "Goal Tracker sprint",
+    summary: "Demo mode replays a sprint of four work items with scripted Agent replies: questions between Agents, an operator decision, Team Lead guidance, rework from Verify, a rejected design, lessons, and Growth proposals. The last run waits for you at the design gate.",
+    tags: ["Goal Tracker", "Demo mode", "Rework and learning"],
   },
   {
     title: "Reproducible builds",

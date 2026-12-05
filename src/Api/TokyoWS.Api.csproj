@@ -9,5 +9,6 @@
     <ProjectReference Include="../Connectors/TokyoWS.Connectors.csproj" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
     <EmbeddedResource Include="../../samples/*.json" LogicalName="WorkflowSamples.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../samples/scenarios/*.json" LogicalName="DemoScenarios.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

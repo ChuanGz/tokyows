@@ -62,6 +62,70 @@ Show how far each goal has progressed.
 
 Repository `goal-tracker`, `src/goals.ts`.
 """,
+        ["GOAL-4"] = """
+# GOAL-4 — Summarize the goal list
+
+**Type:** Story
+**Status:** To Do
+**Assignee:** Unassigned
+
+Teammates want to see at a glance how many goals are complete.
+
+## Request
+
+- Show "<done> of <total> goals complete" above the list.
+- A goal counts as complete only when every milestone is done.
+- An empty list shows "No goals yet".
+
+## Where
+
+Repository `goal-tracker`, `src/goals.ts`.
+""",
+        ["GOAL-5"] = """
+# GOAL-5 — Decide whether Goal Tracker needs cloud sync
+
+**Type:** Decision
+**Status:** To Do
+**Assignee:** Unassigned
+
+A teammate asked whether goals should sync across devices and need a login.
+
+## Request
+
+- Decide whether Goal Tracker stays a local web app or adds accounts and cloud sync.
+- Record the scope so later work items follow it.
+""",
+        ["GOAL-6"] = """
+# GOAL-6 — Show nearly finished goals first
+
+**Type:** Story
+**Status:** To Do
+**Assignee:** Unassigned
+
+**Simulated feedback** (written for the demo, not collected from real users):
+"I lose track of goals that are almost done."
+
+## Request
+
+- Order goals so the ones closest to completion are easy to find.
+
+## Where
+
+Repository `goal-tracker`, `src/goals.ts`.
+""",
+        ["GOAL-7"] = """
+# GOAL-7 — Regression check after the sprint
+
+**Type:** Task
+**Status:** To Do
+**Assignee:** Unassigned
+
+GOAL-2 and GOAL-6 changed `src/goals.ts`. Recheck that the GOAL-1 and GOAL-3 labels still behave as agreed.
+
+## Where
+
+Repository `goal-tracker`, `src/goals.ts`.
+""",
     };
 
     public static IReadOnlyDictionary<string, string> RepositoryFiles { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -84,75 +148,6 @@ export interface Goal {
 
 export function describe(goal: Goal): string {
   return goal.title;
-}
-""",
-    };
-
-    public static IReadOnlyDictionary<string, string> DemoReplies { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
-    {
-        ["analyst/analyze"] = """
-{
-  "status": "completed",
-  "summary": "Agreed which milestone to show and what a completed goal says.",
-  "output": "Show the first unfinished milestone in list order. When every milestone is done, show 'Every milestone is complete'.",
-  "criteria": [
-    "A partly finished goal shows its first unfinished milestone",
-    "A completed goal shows 'Every milestone is complete'"
-  ],
-  "handoff": {
-    "goal": "Design the next-milestone label.",
-    "context": "Milestones are ordered. Order decides which milestone is next.",
-    "expectedOutput": "The function to change and examples for both cases."
-  }
-}
-""",
-        ["architect/design"] = """
-{
-  "status": "completed",
-  "summary": "Extend describe() with the next unfinished milestone or the completion message.",
-  "output": "describe(goal) returns '<title> · Next: <milestone>' or '<title> · Every milestone is complete'.",
-  "affectedAreas": ["frontend"],
-  "handoff": {
-    "goal": "Implement the label in src/goals.ts.",
-    "context": "A goal with milestones [done, open] shows the open one.",
-    "expectedOutput": "describe() covers both cases."
-  }
-}
-""",
-        ["frontend-engineer/implement"] = """
-{
-  "status": "completed",
-  "summary": "Recorded the expected labels for the scripted example.",
-  "output": "describe() now returns the next unfinished milestone or the completion message.",
-  "handoff": {
-    "goal": "Verify both labels against the criteria.",
-    "context": "Check a partly finished goal and a completed goal.",
-    "expectedOutput": "One result for each criterion."
-  }
-}
-""",
-        ["verifier/verify"] = """
-{
-  "status": "completed",
-  "summary": "Both scripted examples satisfy the acceptance criteria.",
-  "output": "The recorded examples cover a partly finished goal and a completed goal.",
-  "criterionResults": [
-    { "criterion": "A partly finished goal shows its first unfinished milestone", "passed": true, "evidence": "'Launch · Next: Write the guide' for milestones [done, open]." },
-    { "criterion": "A completed goal shows 'Every milestone is complete'", "passed": true, "evidence": "'Launch · Every milestone is complete' for milestones [done, done]." }
-  ],
-  "handoff": {
-    "goal": "Review the example and recommend completion.",
-    "context": "Both criteria have matching example outcomes.",
-    "expectedOutput": "Completion recommendation."
-  }
-}
-""",
-        ["reviewer/feedback"] = """
-{
-  "status": "completed",
-  "summary": "The next-milestone label is ready for completion.",
-  "output": "Teammates can see where to start on each goal. This is a scripted workflow example.",
-  "readyForCompletion": true
 }
 """,
     };

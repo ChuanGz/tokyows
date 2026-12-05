@@ -1,0 +1,1236 @@
+{
+  "id": "goal-tracker-sprint",
+  "title": "Goal Tracker sprint",
+  "runs": [
+    {
+      "workKey": "GOAL-1",
+      "shows": [
+        "A run that passes every stage on the first attempt",
+        "An Agent asks a teammate a question and gets an answer",
+        "Diff and test evidence attached to each stage"
+      ],
+      "operator": {
+        "gates": [
+          {
+            "gate": "design-approval",
+            "approve": true,
+            "note": "The label format reads well."
+          },
+          {
+            "gate": "completion-confirmation",
+            "approve": true,
+            "note": "Both labels match the request."
+          }
+        ]
+      },
+      "replies": [
+        {
+          "key": "analyst/analyze",
+          "reply": {
+            "status": "completed",
+            "summary": "Agreed which milestone to show and what a completed goal says.",
+            "output": "Show the first unfinished milestone in list order. When every milestone is done, show 'Every milestone is complete'.",
+            "criteria": [
+              "A partly finished goal shows its first unfinished milestone",
+              "A completed goal shows 'Every milestone is complete'"
+            ],
+            "evidence": [
+              {
+                "kind": "note",
+                "title": "Where the label is built",
+                "content": "src/goals.ts: describe(goal) returns only the goal title today."
+              }
+            ],
+            "handoff": {
+              "goal": "Design the next-milestone label.",
+              "context": "Milestones are ordered. Order decides which milestone is next.",
+              "expectedOutput": "The function to change and examples for both cases."
+            }
+          }
+        },
+        {
+          "key": "architect/design",
+          "reply": {
+            "status": "completed",
+            "summary": "Extend describe() with the next unfinished milestone or the completion message.",
+            "output": "describe(goal) returns '<title> · Next: <milestone>' or '<title> · Every milestone is complete'.",
+            "affectedAreas": [
+              "frontend"
+            ],
+            "handoff": {
+              "goal": "Implement the label in src/goals.ts.",
+              "context": "A goal with milestones [done, open] shows the open one.",
+              "expectedOutput": "describe() covers both cases."
+            }
+          }
+        },
+        {
+          "key": "frontend-engineer/implement",
+          "reply": {
+            "status": "completed",
+            "summary": "describe() now returns the next unfinished milestone or the completion message.",
+            "output": "Changed describe() in src/goals.ts and added two examples.",
+            "questions": [
+              {
+                "toRole": "architect",
+                "question": "Should the label shorten long milestone titles?"
+              }
+            ],
+            "evidence": [
+              {
+                "kind": "diff",
+                "title": "src/goals.ts",
+                "content": "export function describe(goal: Goal): string {\n-  return goal.title;\n+  const next = goal.milestones.find((milestone) => !milestone.done);\n+  return next ? `${goal.title} · Next: ${next.title}` : `${goal.title} · Every milestone is complete`;\n }"
+              },
+              {
+                "kind": "test-output",
+                "title": "goals.test.ts",
+                "content": "✓ shows the first unfinished milestone\n✓ shows the completion message\n2 passed"
+              }
+            ],
+            "handoff": {
+              "goal": "Verify both labels against the criteria.",
+              "context": "Check a partly finished goal and a completed goal.",
+              "expectedOutput": "One result for each criterion."
+            }
+          }
+        },
+        {
+          "key": "architect/answer",
+          "reply": {
+            "answer": "No. Show the full title. The list already wraps long text.",
+            "resolved": true
+          }
+        },
+        {
+          "key": "verifier/verify",
+          "reply": {
+            "status": "completed",
+            "summary": "Both examples satisfy the acceptance criteria.",
+            "output": "Checked a partly finished goal and a completed goal.",
+            "criterionResults": [
+              {
+                "criterion": "A partly finished goal shows its first unfinished milestone",
+                "passed": true,
+                "evidence": "'Launch · Next: Write the guide' for milestones [done, open]."
+              },
+              {
+                "criterion": "A completed goal shows 'Every milestone is complete'",
+                "passed": true,
+                "evidence": "'Launch · Every milestone is complete' for milestones [done, done]."
+              }
+            ],
+            "evidence": [
+              {
+                "kind": "test-output",
+                "title": "Verification run",
+                "content": "describe({ title: 'Launch', milestones: [done, open] }) → 'Launch · Next: Write the guide'\ndescribe({ title: 'Launch', milestones: [done, done] }) → 'Launch · Every milestone is complete'"
+              }
+            ],
+            "handoff": {
+              "goal": "Review the change and recommend completion.",
+              "context": "Both criteria have matching outcomes.",
+              "expectedOutput": "Completion recommendation."
+            }
+          }
+        },
+        {
+          "key": "reviewer/feedback",
+          "reply": {
+            "status": "completed",
+            "summary": "The next-milestone label is ready for completion.",
+            "output": "Teammates can see where to start on each goal.",
+            "readyForCompletion": true
+          }
+        }
+      ]
+    },
+    {
+      "workKey": "GOAL-3",
+      "shows": [
+        "Analyze stops for a business decision, and the operator decides",
+        "Implement fails without a diagnosis and asks the Team Lead for guidance",
+        "Verify finds a broken criterion and sends the work back to Implement",
+        "The operator corrects the Team Lead's advice, which becomes a team lesson"
+      ],
+      "operator": {
+        "decisions": [
+          {
+            "choice": "Round down",
+            "note": "100% must only appear when every milestone is done."
+          }
+        ],
+        "gates": [
+          {
+            "gate": "design-approval",
+            "approve": true,
+            "note": "The design follows the rounding decision."
+          },
+          {
+            "gate": "completion-confirmation",
+            "approve": true,
+            "note": "Verified after the rework."
+          }
+        ],
+        "adviceFeedback": [
+          {
+            "verdict": "corrected",
+            "note": "Name every boundary case before suggesting a fix: no milestones, none done, and all done. The advice covered only the empty goal."
+          }
+        ]
+      },
+      "replies": [
+        {
+          "key": "analyst/analyze",
+          "reply": {
+            "status": "needs_decision",
+            "summary": "The rounding rule is a business choice, so the operator should decide it.",
+            "output": "2 of 3 milestones is 66.7%. Rounding to the nearest shows 67%, rounding down shows 66%. A goal at 99.5% would show 100% if rounded to the nearest.",
+            "decision": {
+              "kind": "business",
+              "question": "How should a partial percentage be rounded?",
+              "recommendation": "Round down, so a goal never shows 100% before every milestone is done.",
+              "reason": "Teammates read 100% as finished.",
+              "consequence": "Rounding to the nearest can show 100% for an unfinished goal.",
+              "options": [
+                "Round down",
+                "Round to the nearest whole number"
+              ]
+            }
+          }
+        },
+        {
+          "key": "analyst/analyze",
+          "reply": {
+            "status": "completed",
+            "summary": "Criteria written with the operator's rounding decision.",
+            "output": "Show completed milestones as a whole-number percentage, rounded down. A goal without milestones has no percentage.",
+            "criteria": [
+              "A goal shows the share of completed milestones as a whole-number percentage, rounded down",
+              "A goal without milestones shows 'No milestones yet'",
+              "A goal whose milestones are all done shows 100%"
+            ],
+            "handoff": {
+              "goal": "Design the progress label.",
+              "context": "The operator decided to round down. 2 of 3 shows 66%.",
+              "expectedOutput": "The function to add and an example for each criterion."
+            }
+          }
+        },
+        {
+          "key": "architect/design",
+          "reply": {
+            "status": "completed",
+            "summary": "Add progress(goal) next to describe() in src/goals.ts.",
+            "output": "progress(goal) returns '<n>%' with n = floor(done / total × 100), or 'No milestones yet' when the goal has no milestones.",
+            "affectedAreas": [
+              "frontend"
+            ],
+            "handoff": {
+              "goal": "Implement progress(goal).",
+              "context": "Examples: [done, done, open] → '66%'. [] → 'No milestones yet'. [done, done] → '100%'.",
+              "expectedOutput": "progress() with one test per example."
+            }
+          }
+        },
+        {
+          "key": "frontend-engineer/implement",
+          "reply": {
+            "status": "failed",
+            "summary": "The progress tests fail with 'NaN%' and I cannot tell which rule is wrong.",
+            "output": "Two of three examples pass. The empty goal prints 'NaN%'.",
+            "trace": [
+              {
+                "step": "Compute done / total × 100",
+                "approach": "Ratio of done milestones",
+                "blocker": "The empty-goal test prints 'NaN%'",
+                "diagnosis": null,
+                "evidence": "progress({ title: 'Draft', milestones: [] }) → 'NaN%'"
+              }
+            ],
+            "diagnosis": {
+              "known": false,
+              "cause": null,
+              "rootStage": null,
+              "confident": "The ratio is right for a goal with milestones.",
+              "unsure": "Whether the empty case belongs in progress() or in the list view."
+            },
+            "requestType": "ideas",
+            "unresolvedQuestion": "Where should the empty-goal case be handled so the percentage never divides by zero?",
+            "evidence": [
+              {
+                "kind": "test-output",
+                "title": "goals.test.ts",
+                "content": "✓ 2 of 3 done\n✓ all done shows 100%\n✗ no milestones: expected 'No milestones yet', received 'NaN%'\n2 passed, 1 failed"
+              }
+            ]
+          }
+        },
+        {
+          "key": "team-lead/guidance",
+          "reply": {
+            "understandingCheck": "Aoi sees the symptom, 'NaN%', but not the cause: dividing by zero milestones.",
+            "options": [
+              {
+                "rank": 1,
+                "option": "Return 'No milestones yet' at the top of progress() when the list is empty, before dividing.",
+                "rationale": "The criterion names this text, and the guard keeps the division safe in one place."
+              },
+              {
+                "rank": 2,
+                "option": "Let the list view hide the percentage for empty goals.",
+                "rationale": "It works, but it splits one rule across two places."
+              }
+            ],
+            "verdict": null,
+            "recommendedNextStep": "Guard the empty list at the top of progress() and rerun the three examples.",
+            "rationale": "Evidence first: the failing example is the empty goal."
+          }
+        },
+        {
+          "key": "frontend-engineer/implement",
+          "reply": {
+            "status": "completed",
+            "summary": "Guarded the empty goal. progress() returns 'No milestones yet' or a whole-number percentage.",
+            "output": "Applied the Team Lead's first option.",
+            "evidence": [
+              {
+                "kind": "diff",
+                "title": "src/goals.ts",
+                "content": "+export function progress(goal: Goal): string {\n+  if (goal.milestones.length === 0) return 'No milestones yet';\n+  const done = goal.milestones.filter((milestone) => milestone.done).length;\n+  return `${Math.round((done / goal.milestones.length) * 100)}%`;\n+}"
+              },
+              {
+                "kind": "test-output",
+                "title": "goals.test.ts",
+                "content": "✓ no milestones\n✓ all done shows 100%\n2 passed"
+              }
+            ],
+            "handoff": {
+              "goal": "Verify progress() against the three criteria.",
+              "context": "The empty goal is guarded before the division.",
+              "expectedOutput": "One result per criterion."
+            }
+          }
+        },
+        {
+          "key": "verifier/verify",
+          "reply": {
+            "status": "completed",
+            "summary": "The rounding criterion fails: 2 of 3 shows 67%.",
+            "output": "Two criteria pass. The change rounds to the nearest whole number instead of rounding down.",
+            "criterionResults": [
+              {
+                "criterion": "A goal shows the share of completed milestones as a whole-number percentage, rounded down",
+                "passed": false,
+                "evidence": "[done, done, open] shows '67%'. The operator decided to round down, so it must show '66%'."
+              },
+              {
+                "criterion": "A goal without milestones shows 'No milestones yet'",
+                "passed": true,
+                "evidence": "[] shows 'No milestones yet'."
+              },
+              {
+                "criterion": "A goal whose milestones are all done shows 100%",
+                "passed": true,
+                "evidence": "[done, done] shows '100%'."
+              }
+            ],
+            "findings": [
+              {
+                "text": "progress() uses Math.round, which breaks the operator's round-down decision.",
+                "severity": "high",
+                "blocking": true,
+                "rootStage": "implement",
+                "criterion": "A goal shows the share of completed milestones as a whole-number percentage, rounded down"
+              }
+            ],
+            "evidence": [
+              {
+                "kind": "test-output",
+                "title": "Verification run",
+                "content": "progress([done, done, open]) → '67%' (expected '66%')\nprogress([]) → 'No milestones yet'\nprogress([done, done]) → '100%'"
+              }
+            ]
+          }
+        },
+        {
+          "key": "frontend-engineer/implement",
+          "reply": {
+            "status": "completed",
+            "summary": "Replaced Math.round with Math.floor and added the 2-of-3 example.",
+            "output": "progress() now rounds down as the operator decided.",
+            "evidence": [
+              {
+                "kind": "diff",
+                "title": "src/goals.ts",
+                "content": "-  return `${Math.round((done / goal.milestones.length) * 100)}%`;\n+  return `${Math.floor((done / goal.milestones.length) * 100)}%`;"
+              },
+              {
+                "kind": "test-output",
+                "title": "goals.test.ts",
+                "content": "✓ 2 of 3 done shows 66%\n✓ no milestones\n✓ all done shows 100%\n3 passed"
+              }
+            ],
+            "handoff": {
+              "goal": "Verify the rounding fix.",
+              "context": "Only the rounding line changed.",
+              "expectedOutput": "One result per criterion."
+            }
+          }
+        },
+        {
+          "key": "verifier/verify",
+          "reply": {
+            "status": "completed",
+            "summary": "All three criteria pass after the rework.",
+            "output": "Reran the three examples.",
+            "criterionResults": [
+              {
+                "criterion": "A goal shows the share of completed milestones as a whole-number percentage, rounded down",
+                "passed": true,
+                "evidence": "[done, done, open] shows '66%'."
+              },
+              {
+                "criterion": "A goal without milestones shows 'No milestones yet'",
+                "passed": true,
+                "evidence": "[] shows 'No milestones yet'."
+              },
+              {
+                "criterion": "A goal whose milestones are all done shows 100%",
+                "passed": true,
+                "evidence": "[done, done] shows '100%'."
+              }
+            ],
+            "handoff": {
+              "goal": "Review the change and recommend completion.",
+              "context": "The rework fixed the rounding. Every criterion passes.",
+              "expectedOutput": "Completion recommendation."
+            }
+          }
+        },
+        {
+          "key": "reviewer/feedback",
+          "reply": {
+            "status": "completed",
+            "summary": "The progress label is ready for completion.",
+            "output": "The label follows the operator's rounding decision.",
+            "findings": [
+              {
+                "text": "Consider showing the counts too, for example '66% (2 of 3)'.",
+                "severity": "minor",
+                "blocking": false
+              }
+            ],
+            "readyForCompletion": true
+          }
+        }
+      ]
+    },
+    {
+      "workKey": "GOAL-2",
+      "shows": [
+        "The operator rejects a design at the gate, and the Architect revises it",
+        "Implement fails with a known cause and retries on its own",
+        "A teammate question stays unresolved and raises a conflict for the operator",
+        "Verify catches missing completed milestones and sends the work back to Implement"
+      ],
+      "operator": {
+        "gates": [
+          {
+            "gate": "design-approval",
+            "approve": false,
+            "note": "Completed milestones must stay visible without a toggle. The request says to keep completed work visible."
+          },
+          {
+            "gate": "design-approval",
+            "approve": true,
+            "note": "Both groups stay visible."
+          },
+          {
+            "gate": "completion-confirmation",
+            "approve": true,
+            "note": "Completed work stays visible."
+          }
+        ],
+        "alerts": [
+          {
+            "note": "No done marker for now. A later work item will add one."
+          }
+        ]
+      },
+      "replies": [
+        {
+          "key": "analyst/analyze",
+          "reply": {
+            "status": "completed",
+            "summary": "Unfinished milestones go first, and completed milestones stay visible.",
+            "output": "Teammates need to see what is left and what they already completed.",
+            "criteria": [
+              "Unfinished milestones are listed first, in their original order",
+              "Completed milestones stay visible below the unfinished ones"
+            ],
+            "handoff": {
+              "goal": "Design the milestone order.",
+              "context": "GOAL-1 already shows the next milestone. Keep that label.",
+              "expectedOutput": "How the list is ordered and where completed milestones appear."
+            }
+          }
+        },
+        {
+          "key": "architect/design",
+          "reply": {
+            "status": "completed",
+            "summary": "List unfinished milestones first and fold completed ones behind a 'Show completed' toggle.",
+            "output": "orderMilestones(goal) returns unfinished milestones. A toggle reveals the completed ones.",
+            "affectedAreas": [
+              "frontend"
+            ],
+            "handoff": {
+              "goal": "Implement the ordering and the toggle.",
+              "context": "The toggle is closed by default.",
+              "expectedOutput": "orderMilestones() and the toggle."
+            }
+          }
+        },
+        {
+          "key": "architect/design",
+          "reply": {
+            "status": "completed",
+            "summary": "Revised: unfinished milestones first, then completed milestones, both always visible.",
+            "output": "orderMilestones(goal) returns [...unfinished, ...completed], each group in its original order. No toggle.",
+            "affectedAreas": [
+              "frontend"
+            ],
+            "handoff": {
+              "goal": "Implement orderMilestones() without a toggle.",
+              "context": "The operator asked to keep completed milestones visible without a toggle. Do not change the goal's own list.",
+              "expectedOutput": "orderMilestones() with a test for each criterion."
+            }
+          }
+        },
+        {
+          "key": "frontend-engineer/implement",
+          "reply": {
+            "status": "failed",
+            "summary": "Array.sort reordered the goal's own milestone list, so the original order was lost.",
+            "output": "The ordering test passes once, then fails on the second render.",
+            "trace": [
+              {
+                "step": "Sort milestones by done",
+                "approach": "goal.milestones.sort(...)",
+                "blocker": "The second render shows a different order",
+                "diagnosis": "sort() changes the array in place",
+                "evidence": "After one render, goal.milestones starts with the unfinished milestones."
+              }
+            ],
+            "diagnosis": {
+              "known": true,
+              "cause": "sort() changes the goal's array in place.",
+              "rootStage": null,
+              "confident": "Copying the list first fixes it.",
+              "unsure": null
+            },
+            "evidence": [
+              {
+                "kind": "test-output",
+                "title": "goals.test.ts",
+                "content": "✓ first render lists unfinished first\n✗ second render keeps the original order\n1 passed, 1 failed"
+              }
+            ]
+          }
+        },
+        {
+          "key": "frontend-engineer/implement",
+          "reply": {
+            "status": "completed",
+            "summary": "orderMilestones() copies the list and puts unfinished milestones first.",
+            "output": "No more in-place sort.",
+            "questions": [
+              {
+                "toRole": "analyst",
+                "question": "Should completed milestones show a done marker?"
+              }
+            ],
+            "evidence": [
+              {
+                "kind": "diff",
+                "title": "src/goals.ts",
+                "content": "+export function orderMilestones(goal: Goal): Milestone[] {\n+  return goal.milestones.filter((milestone) => !milestone.done);\n+}"
+              },
+              {
+                "kind": "test-output",
+                "title": "goals.test.ts",
+                "content": "✓ unfinished first, original order\n✓ second render keeps the original order\n2 passed"
+              }
+            ],
+            "handoff": {
+              "goal": "Verify the milestone order.",
+              "context": "The goal's own list is no longer changed.",
+              "expectedOutput": "One result per criterion."
+            }
+          }
+        },
+        {
+          "key": "analyst/answer",
+          "reply": {
+            "answer": "",
+            "resolved": false,
+            "blocker": "The work item does not say how completed milestones should look. The product owner has to decide."
+          }
+        },
+        {
+          "key": "verifier/verify",
+          "reply": {
+            "status": "completed",
+            "summary": "Completed milestones disappeared from the list.",
+            "output": "The first criterion passes. The second fails.",
+            "criterionResults": [
+              {
+                "criterion": "Unfinished milestones are listed first, in their original order",
+                "passed": true,
+                "evidence": "[open A, done B, open C] lists A, C first."
+              },
+              {
+                "criterion": "Completed milestones stay visible below the unfinished ones",
+                "passed": false,
+                "evidence": "The recorded check found that the completed milestones disappeared. [open A, done B, open C] lists only A and C."
+              }
+            ],
+            "findings": [
+              {
+                "text": "orderMilestones() filters out completed milestones instead of listing them after the unfinished ones.",
+                "severity": "high",
+                "blocking": true,
+                "rootStage": "implement",
+                "criterion": "Completed milestones stay visible below the unfinished ones"
+              }
+            ],
+            "evidence": [
+              {
+                "kind": "test-output",
+                "title": "Verification run",
+                "content": "orderMilestones([open A, done B, open C]) → [A, C] (expected [A, C, B])"
+              }
+            ]
+          }
+        },
+        {
+          "key": "frontend-engineer/implement",
+          "reply": {
+            "status": "completed",
+            "summary": "orderMilestones() now returns unfinished milestones, then completed ones.",
+            "output": "Both groups keep their original order.",
+            "evidence": [
+              {
+                "kind": "diff",
+                "title": "src/goals.ts",
+                "content": "-  return goal.milestones.filter((milestone) => !milestone.done);\n+  const open = goal.milestones.filter((milestone) => !milestone.done);\n+  const done = goal.milestones.filter((milestone) => milestone.done);\n+  return [...open, ...done];"
+              },
+              {
+                "kind": "test-output",
+                "title": "goals.test.ts",
+                "content": "✓ unfinished first, original order\n✓ completed milestones stay visible\n✓ second render keeps the original order\n3 passed"
+              }
+            ],
+            "handoff": {
+              "goal": "Verify both criteria again.",
+              "context": "Completed milestones are listed after the unfinished ones.",
+              "expectedOutput": "One result per criterion."
+            }
+          }
+        },
+        {
+          "key": "verifier/verify",
+          "reply": {
+            "status": "completed",
+            "summary": "Both criteria pass after the rework.",
+            "output": "Reran the ordering examples.",
+            "criterionResults": [
+              {
+                "criterion": "Unfinished milestones are listed first, in their original order",
+                "passed": true,
+                "evidence": "[open A, done B, open C] → [A, C, B]."
+              },
+              {
+                "criterion": "Completed milestones stay visible below the unfinished ones",
+                "passed": true,
+                "evidence": "B is listed after A and C."
+              }
+            ],
+            "handoff": {
+              "goal": "Review the change and recommend completion.",
+              "context": "Every criterion passes after one rework.",
+              "expectedOutput": "Completion recommendation."
+            }
+          }
+        },
+        {
+          "key": "reviewer/feedback",
+          "reply": {
+            "status": "completed",
+            "summary": "The milestone order is ready for completion.",
+            "output": "Unfinished work is easy to spot and completed work stays visible.",
+            "readyForCompletion": true
+          }
+        }
+      ]
+    },
+    {
+      "workKey": "GOAL-5",
+      "shows": [
+        "Scope clarification: the Analyst asks the Architect before deciding",
+        "The operator makes a lasting-impact decision: stay local-only",
+        "A decision-only work item ends early after Analyze, with no code change"
+      ],
+      "operator": {
+        "decisions": [
+          {
+            "choice": "Stay local-only with SQLite",
+            "note": "Students and professionals need a simple tool. No accounts, no cloud sync, no mobile app for now."
+          }
+        ],
+        "gates": [
+          {
+            "gate": "completion-confirmation",
+            "approve": true,
+            "note": "The scope decision is recorded. Nothing to build."
+          }
+        ]
+      },
+      "replies": [
+        {
+          "key": "analyst/analyze",
+          "reply": {
+            "status": "needs_decision",
+            "summary": "Cloud sync and accounts change the product's scope, so the operator should decide.",
+            "output": "The target users are students and working professionals who forget personal goals. None of the work items so far needs data on a second device. Sync would need accounts, a server, and conflict handling.",
+            "questions": [
+              {
+                "toRole": "architect",
+                "question": "What would cloud sync add to build and run, compared with local SQLite storage?"
+              }
+            ],
+            "decision": {
+              "kind": "lasting_impact",
+              "question": "Should Goal Tracker stay local-only, or add accounts and cloud sync?",
+              "recommendation": "Stay local-only with SQLite. Revisit sync when users ask for a second device.",
+              "reason": "Sync needs accounts, a hosted service, and conflict handling that none of the current users asked for.",
+              "consequence": "Choosing sync now adds a server, sign-in, and data-protection work to every later item.",
+              "options": [
+                "Stay local-only with SQLite",
+                "Add accounts and optional cloud sync"
+              ]
+            }
+          }
+        },
+        {
+          "key": "architect/answer",
+          "reply": {
+            "answer": "Sync needs an always-on service, sign-in, encrypted storage, and merge rules for edits on two devices. Local SQLite needs none of that and works offline.",
+            "resolved": true
+          }
+        },
+        {
+          "key": "analyst/analyze",
+          "reply": {
+            "status": "completed",
+            "summary": "Scope recorded: a local web app with SQLite, no accounts, no sync, no native mobile app.",
+            "output": "The operator chose to stay local-only. No code changes, so this item can end after Analyze.",
+            "criteria": [
+              "The scope note says local web app, SQLite storage, no accounts, no cloud sync, no native mobile app"
+            ],
+            "recommendedPath": "early_exit",
+            "routeReason": "Decision-only item: the scope is decided and nothing needs to be built.",
+            "evidence": [
+              {
+                "kind": "note",
+                "title": "Scope decision",
+                "content": "Local web app · SQLite · no accounts · no cloud sync · no native mobile app. Revisit when users ask for a second device."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "workKey": "GOAL-6",
+      "shows": [
+        "Simulated user feedback, clearly marked as simulated, becomes a work item",
+        "Verify finds a missing business rule, asks the Analyst, and does not invent the answer",
+        "The work goes back to Analyze, then through Design, Implement, and Verify again"
+      ],
+      "operator": {
+        "gates": [
+          {
+            "gate": "design-approval",
+            "approve": true,
+            "note": "Sorting by progress addresses the feedback."
+          },
+          {
+            "gate": "design-approval",
+            "approve": true,
+            "note": "The clarified order is clear."
+          },
+          {
+            "gate": "completion-confirmation",
+            "approve": true,
+            "note": "The simulated feedback is addressed."
+          }
+        ]
+      },
+      "replies": [
+        {
+          "key": "analyst/analyze",
+          "reply": {
+            "status": "completed",
+            "summary": "Simulated feedback: users lose track of goals that are almost done.",
+            "output": "The feedback is simulated for this demo, not collected from real users. The underlying problem is that nearly finished goals are buried in the list.",
+            "criteria": [
+              "Goals are sorted by progress, highest first"
+            ],
+            "handoff": {
+              "goal": "Design the goal order.",
+              "context": "Reuse progress() from GOAL-3.",
+              "expectedOutput": "The function to add and an example."
+            }
+          }
+        },
+        {
+          "key": "architect/design",
+          "reply": {
+            "status": "completed",
+            "summary": "Add sortGoals(goals) that orders goals by progress, highest first.",
+            "output": "sortGoals(goals) returns a copy sorted by the share of done milestones. It never changes the input list.",
+            "affectedAreas": [
+              "frontend"
+            ],
+            "handoff": {
+              "goal": "Implement sortGoals().",
+              "context": "Copy the list before sorting, as learned in GOAL-2.",
+              "expectedOutput": "sortGoals() with a test."
+            }
+          }
+        },
+        {
+          "key": "frontend-engineer/implement",
+          "reply": {
+            "status": "completed",
+            "summary": "sortGoals() orders a copy of the list by progress, highest first.",
+            "output": "Checked an empty list, one goal, and goals with equal progress.",
+            "evidence": [
+              {
+                "kind": "diff",
+                "title": "src/goals.ts",
+                "content": "+export function sortGoals(goals: Goal[]): Goal[] {\n+  return [...goals].sort((a, b) => share(b) - share(a));\n+}"
+              },
+              {
+                "kind": "test-output",
+                "title": "goals.test.ts",
+                "content": "✓ highest progress first\n✓ input list unchanged\n2 passed"
+              }
+            ],
+            "handoff": {
+              "goal": "Verify the goal order.",
+              "context": "Sorted by progress, highest first.",
+              "expectedOutput": "One result per criterion."
+            }
+          }
+        },
+        {
+          "key": "verifier/verify",
+          "reply": {
+            "status": "failed",
+            "summary": "The criterion does not say where completed goals and goals without milestones go, so I cannot judge the order.",
+            "output": "Completed goals now fill the top of the list, which seems to work against the feedback. Goals without milestones have no progress at all. I will not invent the expected order.",
+            "questions": [
+              {
+                "toRole": "analyst",
+                "question": "Where should completed goals and goals without milestones appear in the sorted list?"
+              }
+            ],
+            "trace": [
+              {
+                "step": "Check the order against the criterion",
+                "approach": "Sorted three unfinished, two completed, and one empty goal",
+                "blocker": "The criterion has no rule for completed or empty goals",
+                "diagnosis": "The acceptance criteria are incomplete",
+                "evidence": "sortGoals() → [Done A (100%), Done B (100%), Launch (66%), Read (33%), Draft (no milestones)]"
+              }
+            ],
+            "diagnosis": {
+              "known": true,
+              "cause": "The acceptance criteria do not define the order for completed goals and goals without milestones.",
+              "rootStage": "analyze",
+              "confident": "Unfinished goals sort correctly by progress.",
+              "unsure": "Whether completed goals belong at the top or the bottom."
+            },
+            "evidence": [
+              {
+                "kind": "test-output",
+                "title": "Verification run",
+                "content": "sortGoals([Launch 66%, Done A 100%, Draft (none), Read 33%, Done B 100%])\n→ [Done A, Done B, Launch, Read, Draft]\nNo criterion says whether this order is right."
+              }
+            ]
+          }
+        },
+        {
+          "key": "analyst/answer",
+          "reply": {
+            "answer": "Unfinished goals come first, highest progress first. Goals without milestones come next. Completed goals go last, so they stay visible but do not crowd the top.",
+            "resolved": true
+          }
+        },
+        {
+          "key": "analyst/analyze",
+          "reply": {
+            "status": "completed",
+            "summary": "Clarified the order for completed goals and goals without milestones.",
+            "output": "Verify was right to stop: the first analysis left two cases undefined.",
+            "criteria": [
+              "Unfinished goals are listed first, highest progress first",
+              "Goals without milestones are listed after unfinished goals",
+              "Completed goals are listed last and stay visible"
+            ],
+            "handoff": {
+              "goal": "Revise the goal order.",
+              "context": "Three groups: unfinished by progress, then no milestones, then completed.",
+              "expectedOutput": "The revised function and an example for each group."
+            }
+          }
+        },
+        {
+          "key": "architect/design",
+          "reply": {
+            "status": "completed",
+            "summary": "sortGoals() groups goals: unfinished by progress, then goals without milestones, then completed goals.",
+            "output": "Each group keeps a stable order. The input list is never changed.",
+            "affectedAreas": [
+              "frontend"
+            ],
+            "handoff": {
+              "goal": "Implement the three groups in sortGoals().",
+              "context": "Example: [Launch 66%, Done A, Draft (none), Read 33%] → [Launch, Read, Draft, Done A].",
+              "expectedOutput": "sortGoals() with a test for each criterion."
+            }
+          }
+        },
+        {
+          "key": "frontend-engineer/implement",
+          "reply": {
+            "status": "completed",
+            "summary": "sortGoals() now returns unfinished goals by progress, then goals without milestones, then completed goals.",
+            "output": "Checked the boundary cases: empty list, no goal done, and every goal done.",
+            "evidence": [
+              {
+                "kind": "diff",
+                "title": "src/goals.ts",
+                "content": "-  return [...goals].sort((a, b) => share(b) - share(a));\n+  const open = goals.filter(isOpen).sort((a, b) => share(b) - share(a));\n+  const empty = goals.filter((goal) => goal.milestones.length === 0);\n+  const done = goals.filter(isComplete);\n+  return [...open, ...empty, ...done];"
+              },
+              {
+                "kind": "test-output",
+                "title": "goals.test.ts",
+                "content": "✓ unfinished goals by progress\n✓ goals without milestones after unfinished goals\n✓ completed goals last\n✓ empty list\n4 passed"
+              }
+            ],
+            "handoff": {
+              "goal": "Verify the clarified order.",
+              "context": "Three groups, each tested.",
+              "expectedOutput": "One result per criterion."
+            }
+          }
+        },
+        {
+          "key": "verifier/verify",
+          "reply": {
+            "status": "completed",
+            "summary": "All three criteria pass after the clarification.",
+            "output": "Reran the sorting examples against the clarified criteria.",
+            "criterionResults": [
+              {
+                "criterion": "Unfinished goals are listed first, highest progress first",
+                "passed": true,
+                "evidence": "Launch (66%) before Read (33%)."
+              },
+              {
+                "criterion": "Goals without milestones are listed after unfinished goals",
+                "passed": true,
+                "evidence": "Draft follows Read."
+              },
+              {
+                "criterion": "Completed goals are listed last and stay visible",
+                "passed": true,
+                "evidence": "Done A and Done B are last and visible."
+              }
+            ],
+            "evidence": [
+              {
+                "kind": "test-output",
+                "title": "Verification run",
+                "content": "sortGoals([Launch 66%, Done A 100%, Draft (none), Read 33%, Done B 100%])\n→ [Launch, Read, Draft, Done A, Done B]"
+              }
+            ],
+            "handoff": {
+              "goal": "Review the change and recommend completion.",
+              "context": "Every clarified criterion passes.",
+              "expectedOutput": "Completion recommendation."
+            }
+          }
+        },
+        {
+          "key": "reviewer/feedback",
+          "reply": {
+            "status": "completed",
+            "summary": "The goal order addresses the simulated feedback.",
+            "output": "Nearly finished goals are at the top, and completed work stays visible at the bottom.",
+            "readyForCompletion": true
+          }
+        }
+      ]
+    },
+    {
+      "workKey": "GOAL-7",
+      "shows": [
+        "A regression check takes the test-only path: Analyze goes straight to Verify",
+        "Verify rechecks earlier work with evidence, without changing code"
+      ],
+      "operator": {
+        "gates": [
+          {
+            "gate": "completion-confirmation",
+            "approve": true,
+            "note": "The earlier labels still behave as agreed."
+          }
+        ]
+      },
+      "replies": [
+        {
+          "key": "analyst/analyze",
+          "reply": {
+            "status": "completed",
+            "summary": "No code change. Recheck the labels from GOAL-1 and GOAL-3 after GOAL-2 and GOAL-6 changed src/goals.ts.",
+            "output": "This is a regression check, so Design and Implement are not needed.",
+            "criteria": [
+              "describe() still shows the first unfinished milestone or 'Every milestone is complete'",
+              "progress() still rounds down and shows 'No milestones yet' for a goal without milestones"
+            ],
+            "recommendedPath": "test_only",
+            "routeReason": "Regression check only: nothing new to build."
+          }
+        },
+        {
+          "key": "verifier/verify",
+          "reply": {
+            "status": "completed",
+            "summary": "Both earlier behaviors still pass.",
+            "output": "Reran the GOAL-1 and GOAL-3 examples.",
+            "criterionResults": [
+              {
+                "criterion": "describe() still shows the first unfinished milestone or 'Every milestone is complete'",
+                "passed": true,
+                "evidence": "'Launch · Next: Write the guide' and 'Launch · Every milestone is complete'."
+              },
+              {
+                "criterion": "progress() still rounds down and shows 'No milestones yet' for a goal without milestones",
+                "passed": true,
+                "evidence": "[done, done, open] → '66%'. [] → 'No milestones yet'."
+              }
+            ],
+            "evidence": [
+              {
+                "kind": "test-output",
+                "title": "Regression run",
+                "content": "✓ describe: next milestone\n✓ describe: every milestone complete\n✓ progress: rounds down\n✓ progress: no milestones yet\n✓ sortGoals: three groups\n5 passed"
+              }
+            ],
+            "handoff": {
+              "goal": "Review the regression evidence.",
+              "context": "No code changed. Every earlier behavior still passes.",
+              "expectedOutput": "Completion recommendation."
+            }
+          }
+        },
+        {
+          "key": "reviewer/feedback",
+          "reply": {
+            "status": "completed",
+            "summary": "The regression check passes. Earlier decisions still hold.",
+            "output": "GOAL-1, GOAL-3, and GOAL-6 behaviors are intact.",
+            "readyForCompletion": true
+          }
+        }
+      ]
+    },
+    {
+      "workKey": "GOAL-4",
+      "shows": [
+        "Analyze and Design apply lessons the team recorded in earlier runs",
+        "The run waits at the design gate so you can approve or reject it yourself",
+        "After approval, Implement runs with the skill version that Growth activated"
+      ],
+      "operator": {
+        "stopAtGate": "design-approval"
+      },
+      "replies": [
+        {
+          "key": "analyst/analyze",
+          "reply": {
+            "status": "completed",
+            "summary": "A summary line counts complete goals. Complete means every milestone is done.",
+            "output": "Applied the GOAL-3 decision: a goal is complete only when every milestone is done, so the summary never counts an unfinished goal.",
+            "criteria": [
+              "The list header shows '<done> of <total> goals complete'",
+              "A goal counts as complete only when every milestone is done",
+              "An empty list shows 'No goals yet'"
+            ],
+            "handoff": {
+              "goal": "Design the list summary.",
+              "context": "Reuse the 'all done' rule from GOAL-1 and GOAL-3.",
+              "expectedOutput": "The function to add and an example for each criterion."
+            }
+          }
+        },
+        {
+          "key": "architect/design",
+          "reply": {
+            "status": "completed",
+            "summary": "Add summarize(goals) next to describe() and keep every goal visible in the list.",
+            "output": "summarize(goals) returns 'No goals yet' or '<done> of <total> goals complete'. It reuses the same 'all done' check as describe(). Following the GOAL-2 lesson, completed goals stay visible and are never hidden behind a toggle.",
+            "affectedAreas": [
+              "frontend"
+            ],
+            "handoff": {
+              "goal": "Implement summarize(goals).",
+              "context": "Examples: [] → 'No goals yet'. [complete, partly done] → '1 of 2 goals complete'. A goal without milestones is not complete.",
+              "expectedOutput": "summarize() with one test per example."
+            }
+          }
+        }
+      ],
+      "liveReplies": [
+        {
+          "key": "frontend-engineer/implement",
+          "reply": {
+            "status": "completed",
+            "summary": "summarize() counts goals whose milestones are all done.",
+            "output": "Checked the boundary cases before handing off: empty list, no goal done, and every goal done.",
+            "evidence": [
+              {
+                "kind": "diff",
+                "title": "src/goals.ts",
+                "content": "+export function summarize(goals: Goal[]): string {\n+  if (goals.length === 0) return 'No goals yet';\n+  const done = goals.filter((goal) => goal.milestones.length > 0 && goal.milestones.every((milestone) => milestone.done)).length;\n+  return `${done} of ${goals.length} goals complete`;\n+}"
+              },
+              {
+                "kind": "test-output",
+                "title": "Boundary cases",
+                "content": "✓ empty list → 'No goals yet'\n✓ no goal done → '0 of 2 goals complete'\n✓ every goal done → '2 of 2 goals complete'\n✓ goal without milestones is not complete\n4 passed"
+              }
+            ],
+            "handoff": {
+              "goal": "Verify the summary line.",
+              "context": "Boundary cases are covered by tests.",
+              "expectedOutput": "One result per criterion."
+            }
+          }
+        },
+        {
+          "key": "verifier/verify",
+          "reply": {
+            "status": "completed",
+            "summary": "All three criteria pass on the first attempt.",
+            "output": "Checked the summary against each criterion.",
+            "criterionResults": [
+              {
+                "criterion": "The list header shows '<done> of <total> goals complete'",
+                "passed": true,
+                "evidence": "[complete, partly done] → '1 of 2 goals complete'."
+              },
+              {
+                "criterion": "A goal counts as complete only when every milestone is done",
+                "passed": true,
+                "evidence": "A goal without milestones and a partly done goal are not counted."
+              },
+              {
+                "criterion": "An empty list shows 'No goals yet'",
+                "passed": true,
+                "evidence": "[] → 'No goals yet'."
+              }
+            ],
+            "handoff": {
+              "goal": "Review the change and recommend completion.",
+              "context": "Every criterion passes on the first attempt.",
+              "expectedOutput": "Completion recommendation."
+            }
+          }
+        },
+        {
+          "key": "reviewer/feedback",
+          "reply": {
+            "status": "completed",
+            "summary": "The summary line is ready for completion.",
+            "output": "It passed on the first attempt after the team applied its earlier lessons.",
+            "readyForCompletion": true
+          }
+        }
+      ]
+    }
+  ],
+  "proposals": [
+    {
+      "signal": "recurring-failure:frontend-engineer@implement",
+      "targetKind": "skill",
+      "targetId": "implement-react",
+      "title": "Check boundary cases before handing off frontend work",
+      "evidence": "Aoi failed Implement in GOAL-3 (an empty goal printed 'NaN%') and in GOAL-2 (an in-place sort changed the goal's data). In both runs Verify also sent the work back to Implement.",
+      "append": "8. Before you report completion, run the boundary cases the criteria name, such as an empty list, nothing done, and everything done. Never change the input data. List the result of each case in your evidence.",
+      "evaluation": {
+        "verdict": "better",
+        "beforeScores": [
+          3,
+          4,
+          4,
+          2
+        ],
+        "afterScores": [
+          5,
+          4,
+          4,
+          4
+        ],
+        "rationale": "Both failures were boundary cases that a short checklist would have caught before Verify.",
+        "risks": [
+          "Adds a small step to every frontend attempt."
+        ]
+      },
+      "advance": "activate",
+      "note": "Both failures were boundary cases."
+    },
+    {
+      "signal": "team-lead-correction:team-lead",
+      "targetKind": "skill",
+      "targetId": "team-lead",
+      "title": "Name the boundary cases in calculation advice",
+      "evidence": "The operator corrected the Team Lead in GOAL-3: the advice covered the empty goal but missed the goal with nothing done.",
+      "append": "9. When you advise on a calculation or a list, name every boundary case the fix must cover, such as empty, none done, and all done, before you recommend the next step.",
+      "evaluation": {
+        "verdict": "better",
+        "beforeScores": [
+          3,
+          5,
+          4,
+          3
+        ],
+        "afterScores": [
+          5,
+          5,
+          4,
+          4
+        ],
+        "rationale": "The correction asked for exactly this rule, and it stays within the Team Lead's role.",
+        "risks": [
+          "Advice becomes slightly longer."
+        ]
+      },
+      "advance": "evaluate"
+    }
+  ]
+}
