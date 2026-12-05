@@ -1,0 +1,58 @@
+.office-view {
+  --office-surface: rgb(255 255 255 / 0.92);
+  position: relative;
+  height: calc(100vh - 4.5rem);
+  min-height: 28rem;
+  margin: -1.5rem -2rem 0;
+  overflow: hidden;
+  font-size: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  .office-view { --office-surface: rgb(25 25 25 / 0.9); }
+}
+
+.office-view .stage { position: absolute; inset: 0; }
+.office-view .stage canvas { display: block; }
+.office-view .labels { position: absolute; inset: 0; }
+
+.office-view .bar {
+  position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+  padding: 0.6rem 1rem; background: var(--office-surface); border-bottom: 1px solid var(--border); backdrop-filter: blur(6px);
+}
+.office-view .bar-controls { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; }
+.office-view .banner {
+  position: absolute; top: 3.5rem; left: 50%; transform: translateX(-50%); max-width: 40rem;
+  padding: 0.5rem 0.9rem; background: var(--office-surface); border: 1px solid var(--status-warning); border-left-width: 4px; border-radius: 6px;
+}
+
+.office-view .roster {
+  position: absolute; top: 7rem; left: 1rem; margin: 0; padding: 0.6rem 0.8rem 0.6rem 1.8rem; display: grid; gap: 0.3rem;
+  background: var(--office-surface); border: 1px solid var(--border); border-radius: 8px;
+}
+
+.office-view .ticker {
+  position: absolute; right: 1rem; bottom: 1rem; width: min(26rem, calc(100% - 2rem)); max-height: 40%; overflow: auto;
+  padding: 0.6rem 0.8rem; background: var(--office-surface); border: 1px solid var(--border); border-radius: 8px;
+}
+.office-view .ticker h2 { font-size: 0.85rem; margin: 0 0 0.4rem; color: var(--text-secondary); font-weight: 600; }
+.office-view .ticker ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
+.office-view .ticker li { display: grid; grid-template-columns: 3.2rem 1fr; gap: 0.4rem; font-size: 0.8rem; line-height: 1.35; }
+.office-view .ticker li span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
+.office-view .ticker time { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+
+.office-view .agent-label {
+  text-align: center; padding: 0.3rem 0.5rem; background: var(--office-surface); border: 1px solid var(--border); border-radius: 6px;
+  font-size: 0.75rem; line-height: 1.3; white-space: nowrap; pointer-events: none; max-width: 15rem;
+}
+.office-view .agent-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.office-view .agent-status { display: inline-block; margin-top: 0.15rem; padding-left: 0.35rem; border-left: 3px solid var(--text-secondary); }
+.office-view .agent-status.tone-accent { border-color: var(--accent); }
+.office-view .agent-status.tone-good { border-color: var(--status-good); }
+.office-view .agent-status.tone-warning { border-color: var(--status-warning); }
+.office-view .agent-status.tone-serious { border-color: var(--status-serious); }
+.office-view .agent-status.tone-critical { border-color: var(--status-critical); }
+.office-view .agent-caption { color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; }
+
+@media (max-width: 900px) {
+  .office-view { margin: -1rem -1rem 0; height: calc(100vh - 8rem); }
+}

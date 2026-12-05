@@ -8,11 +8,17 @@ The project is provided as is, without a commitment to support, maintenance, or
 bug fixes. You are responsible for evaluating and operating your own deployment.
 See the [license](LICENSE) for the applicable terms.
 
+The [workbench](docs/workbench.md) is a control room for an agent team: Home,
+Runs, Flow, Knowledge, Team, Skills, Work, Connect, Growth, Pool, Office 3D, and
+Settings. Agents work through the CLI found on your machine. Demo mode runs a
+Goal Tracker sample without any agent CLI.
+
 The [Agent Workflow Playground](docs/workflow-playground.md) replays analysis,
-plan review, implementation, verification, and feedback for synthetic work items. Start the API and frontend using [How to run](docs/project.md#how-to-run).
+plan review, implementation, verification, and feedback for synthetic work
+items, with durable [run history](docs/run-history.md).
 
-The [workbench](docs/workbench.md) brings together Home, Flow, Team, Pool,
-Office 3D, and Growth around durable [run history](docs/run-history.md).
+Start the API and frontend using [How to run](docs/project.md#how-to-run), and
+see [configuration](docs/configuration.md) for settings and feature flags.
 
-See [project tables](docs/project.md), [security reporting](SECURITY.md), and
-[maintainer setup](docs/maintainers.md).
+See [project tables](docs/project.md), [architecture](docs/architecture.md),
+[security reporting](SECURITY.md), and [maintainer setup](docs/maintainers.md).

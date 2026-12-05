@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>TokyoWS.Runtime</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="TokyoWS.Runtime.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../RuntimeContract/TokyoWS.Runtime.Contract.csproj" />
+    <ProjectReference Include="../ConnectorsContract/TokyoWS.Connectors.Contract.csproj" />
+  </ItemGroup>
+</Project>

@@ -16,6 +16,8 @@ TestResults/
 *.user
 *.log
 *.db
+*.db-wal
+*.db-shm
 *.sqlite*
 *.pfx
 *.pem

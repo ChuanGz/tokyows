@@ -1,0 +1,140 @@
+using System.Text.Json;
+using TokyoWS.Runtime.Contract;
+using TokyoWS.Runtime.Kernel;
+using TokyoWS.Runtime.Modules.Profiles.Contract;
+using TokyoWS.Runtime.Modules.Providers.Contract;
+using TokyoWS.Runtime.Modules.Sandbox.Contract;
+
+namespace TokyoWS.Runtime.Modules.Providers.Adapters.Claude;
+
+internal sealed class ClaudeCliProvider(IProcessRunner processes, ISandbox sandbox) : IModelProvider
+{
+    public const string Executable = "claude";
+
+    public string Name => "claude";
+
+    public async Task<ModelResponse> InvokeAsync(ModelCall modelCall, CancellationToken cancellationToken)
+    {
+        var outcome = await processes.RunAsync(
+            new ProcessSpec(Executable, BuildArguments(modelCall), modelCall.WorkingDirectory, modelCall.Timeout, modelCall.Prompt, sandbox.ScrubbedEnvironment()),
+            cancellationToken);
+
+        if (outcome.StartError is not null)
+        {
+            return Failure(modelCall, outcome.StartError, outcome.Duration);
+        }
+
+        if (outcome.TimedOut)
+        {
+            return Failure(modelCall, $"Claude did not finish within {modelCall.Timeout}.", outcome.Duration);
+        }
+
+        return Parse(modelCall, outcome.StandardOutput, outcome.StandardError, outcome.Duration);
+    }
+
+    public async Task<string?> CheckAsync(CancellationToken cancellationToken) =>
+        ExecutableResolver.Resolve(Executable) is null ? "The Claude CLI ('claude') is not installed or not on PATH." : await Task.FromResult<string?>(null);
+
+    internal static IReadOnlyList<string> BuildArguments(ModelCall modelCall)
+    {
+        var arguments = new List<string>
+        {
+            "-p",
+            "--output-format", "json",
+            "--effort", modelCall.Effort,
+            "--no-session-persistence",
+            "--strict-mcp-config",
+            "--setting-sources", "project,local",
+            "--permission-mode", "dontAsk",
+            "--json-schema", modelCall.OutputSchemaJson,
+            "--allowedTools", string.Join(',', AllowedTools(modelCall.Access, modelCall.AllowedCommands)),
+        };
+        arguments.InsertRange(3, CliModel.Flag("--model", modelCall.Model));
+        return arguments;
+    }
+
+    internal static IReadOnlyList<string> AllowedTools(AccessMode access, IReadOnlyList<string> allowedCommands)
+    {
+        var tools = new List<string> { "Read", "Glob", "Grep" };
+        if (access == AccessMode.WorkspaceWrite)
+        {
+            tools.Add("Edit");
+            tools.Add("Write");
+        }
+
+        if (access is AccessMode.WorkspaceWrite or AccessMode.WorkspaceRun)
+        {
+            tools.Add("Bash");
+            tools.Add("PowerShell");
+            foreach (var command in allowedCommands)
+            {
+                tools.Add($"Bash({command}:*)");
+                tools.Add($"PowerShell({command}:*)");
+            }
+        }
+
+        return tools;
+    }
+
+    internal static ModelResponse Parse(ModelCall modelCall, string stdout, string stderr, TimeSpan duration)
+    {
+        JsonElement root;
+        try
+        {
+            using var document = JsonDocument.Parse(stdout);
+            root = document.RootElement.Clone();
+        }
+        catch (JsonException)
+        {
+            return Failure(modelCall, $"Claude returned output that is not JSON. {Trim(stderr)}", duration);
+        }
+
+        var usage = ReadUsage(modelCall, root, duration);
+        if (root.TryGetProperty("is_error", out var isError) && isError.ValueKind == JsonValueKind.True)
+        {
+            var message = root.TryGetProperty("result", out var result) ? result.ToString() : "Claude reported an error.";
+            return new ModelResponse(false, null, Trim(message), usage);
+        }
+
+        if (root.TryGetProperty("structured_output", out var structured) && structured.ValueKind == JsonValueKind.Object)
+        {
+            return new ModelResponse(true, structured.GetRawText(), null, usage);
+        }
+
+        if (root.TryGetProperty("result", out var text) && text.ValueKind == JsonValueKind.String && LooksLikeJson(text.GetString()))
+        {
+            return new ModelResponse(true, text.GetString(), null, usage);
+        }
+
+        return new ModelResponse(false, null, "Claude did not return structured output.", usage);
+    }
+
+    private static UsageRecord ReadUsage(ModelCall modelCall, JsonElement root, TimeSpan duration)
+    {
+        long? input = null, output = null, cacheRead = null, cacheWrite = null;
+        if (root.TryGetProperty("usage", out var usage) && usage.ValueKind == JsonValueKind.Object)
+        {
+            input = ReadLong(usage, "input_tokens");
+            output = ReadLong(usage, "output_tokens");
+            cacheRead = ReadLong(usage, "cache_read_input_tokens");
+            cacheWrite = ReadLong(usage, "cache_creation_input_tokens");
+        }
+
+        decimal? cost = root.TryGetProperty("total_cost_usd", out var costElement) && costElement.TryGetDecimal(out var value) ? value : null;
+        var provenance = input is null && output is null ? UsageProvenance.Unavailable : UsageProvenance.Reported;
+        return new UsageRecord(modelCall.CallRef, "claude", modelCall.Model, modelCall.Effort, input, output, cacheRead, cacheWrite, (long)duration.TotalMilliseconds, cost, provenance);
+    }
+
+    private static long? ReadLong(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.TryGetInt64(out var number) ? number : null;
+
+    private static bool LooksLikeJson(string? text) => text is not null && text.TrimStart().StartsWith('{');
+
+    private static ModelResponse Failure(ModelCall modelCall, string error, TimeSpan duration) => new(
+        false,
+        null,
+        error,
+        new UsageRecord(modelCall.CallRef, "claude", modelCall.Model, modelCall.Effort, null, null, null, null, (long)duration.TotalMilliseconds, null, UsageProvenance.Unavailable));
+
+    private static string Trim(string text) => text.Length > 2000 ? text[..2000] + "…" : text.Trim();
+}

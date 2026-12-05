@@ -16,10 +16,10 @@ synthetic files when demonstrating a rejection.
 
 1. Install a dedicated GitHub App for agent branches and PRs. Keep its
    credentials outside this repo and set `AGENT_LOGIN` to its bot login.
-   Grant it access only to this repository. Restrict branch creation and updates
-   on the upstream agent namespace to the app. Keep human write access limited
-   to repository administration and merge review. Add the app's public Git
-   author and committer identity to the allowlist when provisioning it.
+   Grant it access only to this repository. Allow the app and the repository
+   owner to create and update upstream agent branches. CI accepts same-repository
+   PRs from either identity. Use the allowlisted public Git identity for new
+   commits and select the GitHub-provided noreply address for web merges.
 2. Enable secret scanning, push protection, and private vulnerability reporting.
    Use Dependabot alerts for dependency monitoring.
 3. Bind the clean project to SonarQube Cloud OSS, disable automatic analysis,
@@ -40,13 +40,12 @@ synthetic files when demonstrating a rejection.
 
 Use **Actions → Score PR → Run workflow** on `main`. Enter the reviewed commit
 SHA and five scores from 0 to 2. A score applies only to that commit. The workflow
-rejects an outdated SHA, a PR outside the approved agent identity, or missing
+rejects an outdated SHA, a PR outside the approved author list, or missing
 review sections. Review linked issue value, evidence quality, and dependency
 license rights before scoring.
 
-Merge through the authorized app with a conventional merge title and an
-approved public bot identity. The existing Apache license commit is retained
-as the repository root.
+Merge with a conventional title and an approved public identity. The existing
+Apache license commit is retained as the repository root.
 
 Use the feature flag to disable an affected feature. If reverting a commit,
 check its rollback notes and preserve all checks on the restored version.

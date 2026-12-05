@@ -16,7 +16,7 @@ flowchart LR
 
 | Decision | Value |
 | --- | --- |
-| Save a run and its timeline as one snapshot | An operator sees consistent state and evidence, even during retries. |
+| Save a run and its timeline in one atomic write | An operator sees consistent state and evidence, even during retries. |
 | Keep the sample definition alongside the run | A later fixture edit leaves the pending run reproducible. |
 | Write under the configured private data directory | The learner can reopen runs across restarts and keep their local data out of Git. |
 
@@ -24,4 +24,5 @@ flowchart LR
 `Data__Directory` for storage. The default is the operating system’s local
 application-data directory for TokyoWS. Set the variable to the repo’s ignored
 `data/` folder to keep the playground state together. A failed disk write
-returns a retryable error without publishing a partial snapshot.
+returns a retryable error without publishing a partial write.
+Runs, timelines, and decisions are stored in SQLite. See [local storage](storage.md).

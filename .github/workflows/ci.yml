@@ -20,11 +20,11 @@ jobs:
         env:
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          REPO_OWNER: ${{ github.repository_owner }}
           AGENT_LOGIN: ${{ vars.AGENT_LOGIN }}
         run: |
           test "$HEAD_REPO" = "$GITHUB_REPOSITORY"
-          test -n "$AGENT_LOGIN"
-          test "$PR_AUTHOR" = "$AGENT_LOGIN"
+          [[ "$PR_AUTHOR" == "$REPO_OWNER" || ( -n "$AGENT_LOGIN" && "$PR_AUTHOR" == "$AGENT_LOGIN" ) ]]
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           fetch-depth: 0

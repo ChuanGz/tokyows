@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>TokyoWS.Connectors.Contract</RootNamespace>
+  </PropertyGroup>
+</Project>

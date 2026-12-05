@@ -5,4 +5,4 @@ case "$1" in
     *) echo 'Expected a Git commit message file.' >&2; exit 1 ;;
 esac
 test -f "$1" && test ! -L "$1"
-python3 scripts/public.py message < "$1"
+./scripts/check-public message < "$1"

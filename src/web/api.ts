@@ -31,7 +31,15 @@ export interface Flags {
   office: boolean;
   pool: boolean;
   team: boolean;
+  runs: boolean;
+  knowledge: boolean;
+  skills: boolean;
+  work: boolean;
+  connect: boolean;
+  settings: boolean;
 }
+
+const optionalFlags = ["runHistory", "home", "flow", "growth", "office", "pool", "team", "runs", "knowledge", "skills", "work", "connect", "settings"] as const;
 
 export interface RunEvent {
   sequence: number;
@@ -110,7 +118,8 @@ export async function loadFlags(signal: AbortSignal): Promise<Flags> {
   if (!isObject(flags) || typeof flags.workflowPlayground !== "boolean") {
     throw new Error("Invalid availability response.");
   }
-  return { workflowPlayground: flags.workflowPlayground, runHistory: flags.runHistory === true, home: flags.home === true, flow: flags.flow === true, team: flags.team === true, pool: flags.pool === true, office: flags.office === true, growth: flags.growth === true };
+  const enabled = Object.fromEntries(optionalFlags.map((flag) => [flag, flags[flag] === true])) as Record<(typeof optionalFlags)[number], boolean>;
+  return { workflowPlayground: flags.workflowPlayground, ...enabled };
 }
 
 export async function loadSamples(signal: AbortSignal): Promise<Sample[]> {

@@ -1,10 +1,18 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Api/TokyoWS.Api.csproj" />
+    <Project Path="src/Connectors/TokyoWS.Connectors.csproj" />
+    <Project Path="src/ConnectorsContract/TokyoWS.Connectors.Contract.csproj" />
     <Project Path="src/Core/TokyoWS.Core.csproj" />
+    <Project Path="src/Engine/TokyoWS.Engine.csproj" />
+    <Project Path="src/Runtime/TokyoWS.Runtime.csproj" />
+    <Project Path="src/RuntimeContract/TokyoWS.Runtime.Contract.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Api/TokyoWS.Api.Tests.csproj" />
+    <Project Path="tests/Connectors/TokyoWS.Connectors.Tests.csproj" />
     <Project Path="tests/Core/TokyoWS.Core.Tests.csproj" />
+    <Project Path="tests/Engine/TokyoWS.Engine.Tests.csproj" />
+    <Project Path="tests/Runtime/TokyoWS.Runtime.Tests.csproj" />
   </Folder>
 </Solution>

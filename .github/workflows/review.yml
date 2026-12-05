@@ -56,11 +56,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          [[ "$PR" =~ ^[1-9][0-9]*$ && "$HEAD" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ && -n "$AGENT_LOGIN" ]]
+          [[ "$PR" =~ ^[1-9][0-9]*$ && "$HEAD" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" | jq -e \
             --arg repo "$GITHUB_REPOSITORY" --arg head "$HEAD" --arg agent "$AGENT_LOGIN" \
+            --arg owner "$GITHUB_REPOSITORY_OWNER" \
             '.state == "open" and .base.ref == "main" and .head.sha == $head and
-             .head.repo.full_name == $repo and .user.login == $agent' > /dev/null
+             .head.repo.full_name == $repo and
+             (.user.login == $owner or ($agent != "" and .user.login == $agent))' > /dev/null
           body=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .body)
           python3 -c '
           import re, sys

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "tokyows.connectors.contract": {
+        "type": "Project"
+      },
+      "tokyows.runtime.contract": {
+        "type": "Project"
+      }
+    }
+  }
+}

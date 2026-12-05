@@ -5,16 +5,25 @@
 | Feature | User outcome | Toggle and flow |
 | --- | --- | --- |
 | Repository checks | Maintainers can review a clean candidate before it leaves their machine. | [Maintainer guide](maintainers.md) |
-| Workflow core | Run ordered stages, pause for approval, and retain structured stage outcomes. | [Flow and design](architecture.md) |
-| Workflow playground API | Start a sample workflow, approve or reject its plan, and fetch its report. | [Feature flag and flow](workflow-playground.md) |
-| Team | Review and change assignments for the sample roles. | [Flow and setup](workbench.md#team) |
-| Pool | See primary and fallback routing as replay candidates change. | [Flow and setup](workbench.md#pool) |
-| Office | Inspect workstation state on a 3D floor and in an accessible list. | [Flow and setup](workbench.md#office) |
-| Growth | Create and review an improvement tied to recorded failure evidence. | [Flow and setup](workbench.md#growth) |
-| Flow | Inspect ordered stages and activate a new revision for future runs. | [Flow design](workbench.md#flow) |
-| Home dashboard | See pending approvals, completed runs, and stops from recent activity. | [Home flow](workbench.md#home) |
-| Run history and evidence | Reopen stable run timelines and resume pending work after restart. | [History flow](run-history.md) |
-| Workflow playground | Review the plan and see each completed stage, a stopped run, or final feedback. | [UI and API flow](workflow-playground.md) |
+| Workflow engine | Run work items through flow stages with agents, gates, retries, and evidence. | [Architecture](architecture.md) |
+| Agent runtime | Run agent attempts through the CLI found on the machine, inside a sandbox with build and test tools. | [Model defaults](configuration.md#model-defaults) |
+| Connectors | Read local or Jira work items, prepare repository workspaces, and notify Webex. | [Settings](configuration.md#settings) |
+| Demo mode | See a Goal Tracker run finish end to end without an agent CLI. | `Workspace__Demo`, [startup flow](configuration.md#startup) |
+| Home | See stages, active agents, and what needs the operator first. | `Features__Home`, [flow](workbench.md#home) |
+| Runs | Start runs, follow attempts and evidence, and approve, reject, or answer agents. | `Features__Runs`, [flow](workbench.md#runs) |
+| Flow | Edit stages and gates and keep each revision. | `Features__Flow`, [flow](workbench.md#flow) |
+| Knowledge | Search workspace knowledge and Team Lead cards. | `Features__Knowledge`, [flow](workbench.md#knowledge) |
+| Team | Set each agent’s name, role, provider, model, and effort. | `Features__Team`, [flow](workbench.md#team) |
+| Skills | Edit and roll back role instructions. | `Features__Skills`, [flow](workbench.md#skills) |
+| Work | Browse sprints, refine items, and plan drops. | `Features__Work`, [flow](workbench.md#work) |
+| Connect | Check integrations and edit domain rules. | `Features__Connect`, [flow](workbench.md#connect) |
+| Growth | Turn run signals into reviewed improvements. | `Features__Growth`, [flow](workbench.md#growth) |
+| Pool | Choose providers and tiers and check quota. | `Features__Pool`, [flow](workbench.md#pool) |
+| Office 3D | Watch the agent team at their desks, with an accessible status list. | `Features__Office`, [flow](workbench.md#office-3d) |
+| Settings | Check tools, folders, agent CLIs, and integrations. | `Features__Settings`, [flow](workbench.md#settings) |
+| Workflow playground | Review the plan and see each completed stage, a stopped run, or final feedback. | `Features__WorkflowPlayground`, [UI and API flow](workflow-playground.md) |
+| Run history and evidence | Reopen stable playground timelines and resume pending work after restart. | `Features__RunHistory`, [history flow](run-history.md) |
+| Local storage | Keep engine and playground state related and durable. | [Storage flow](storage.md) |
 
 ## Tech stack
 
@@ -24,14 +33,13 @@
 | Repository | Git, Python 3, Gitleaks | Inspect Git objects and enforce the public file boundary. |
 | Code style | Roslyn syntax and ESLint | Reject C#, TypeScript, and React comments. Explain behavior and decisions in docs. |
 | Git object format | SHA-256 | Use the existing GitHub history. SourceLink metadata is disabled because the pinned SDK rejects its 64-character revisions. |
-| Workflow core | C# with no runtime package references | Run independently of UI, providers, and storage. |
-| Team | C# and React | Local roster snapshots with revision checks. |
-| Pool | C# and React | Versioned candidate availability used by the replay runner. |
-| Office | C# and React | Procedural Three.js scene backed by recorded activity. |
-| Growth | C# and React | C# proposal decisions and a React review screen. |
-| Flow definitions | C# validation and local snapshots | Pin the active revision when starting a run. |
-| Dashboard projection | C# read model and React | Summarize the same stored runs used by the history page. |
-| Workflow API | ASP.NET Core | Expose feature availability and keep approval and evidence together in atomic JSON snapshots. |
+| Workflow core | C# with no runtime package references | Run the playground independently of UI, providers, and storage. |
+| Engine | C# modules with contract, domain, and store folders | Keep each workflow rule with its own schema. Reach the runtime and connectors only through contracts. |
+| Agent runtime | C# process adapters for agent CLIs | Use the agent CLI the user already has, with a scripted provider for demo mode. |
+| Connectors | C# with HttpClient | Read work items and talk to platforms behind permitted operations. |
+| Office | Three.js with CSS2D labels | Read-only scene with labels that stay readable at any zoom. |
+| Local storage | SQLite through Microsoft.Data.Sqlite | Relational, durable state for runs, evidence, decisions, and revisions. |
+| Workflow API | ASP.NET Core | Expose feature availability and keep approval and evidence together in one atomic write. |
 | Frontend | React, TypeScript, and Vite | Run a same-origin work item and timeline UI with server-controlled decisions. |
 | UI tests | Vitest, jsdom, and Testing Library | Simulate healthy, disabled, stale, and failed requests and inspect rendered outcomes. |
 | CI | GitHub Actions, SonarQube Cloud | Run repeatable checks and assess new code. |
@@ -40,13 +48,10 @@
 
 | Component | Version | Reason |
 | --- | --- | --- |
-| Team API | Preview | Assign a primary or backup seat to a sample role. |
-| Pool API | Preview | Save availability and select the first able candidate. |
-| Office API | Preview | Project recent run states onto sample team stations. |
-| Growth API | Preview | Save a proposal by attempt and record a human decision. |
-| Flow API | Preview | Read stage order and save feedback changes with an expected revision. |
-| Home API | Preview | Group recent runs into actionable states and link to the timeline. |
-| Local run storage | JSON snapshots, preview | Preserve run evidence and decisions across restarts using .NET libraries. |
+| Engine and workbench APIs | Preview | Runs, Flow, Team, Pool, Skills, Work, Connect, Growth, Knowledge, Home, and doctor endpoints. |
+| Built-in defaults | `builtin-1` | Team, flow, skills, Team Lead notes, and Goal Tracker work items written to a new workspace. |
+| Playground storage schema | Migration 1, preview | Runs, timelines, and decisions. Earlier Team, Pool, Flow, and Growth preview tables are not imported. |
+| Microsoft.Data.Sqlite | 10.0.15 | Same release line as the ASP.NET Core test host. Resolves SQLitePCLRaw 2.1.13 with the bundled SQLite library. MIT and Apache-2.0 licenses, and SQLite is public domain. The locked restore NuGet audit reports no advisories. |
 | Workflow playground API | Preview | Start, read, and decide on a fixture-backed workflow run. |
 | Three.js and types | 0.187.0 | Reuse the source renderer for camera and scene geometry. [MIT license](../src/web/public/licenses/three.html). |
 | .NET | SDK 10.0.404; target net10.0 | Matches the source runtime family. Build uses a patch-compatible SDK. |
@@ -75,9 +80,10 @@
 | Verify source, comments, and build checks | `./scripts/verify` |
 | Verify the core workflow | `dotnet test --configuration Release` |
 | Start the local workbench API | `./scripts/start-workbench` |
+| Start it with the Goal Tracker demo | `Workspace__Demo=true ./scripts/start-workbench` |
 | Start a sample run | `curl -fsS -X POST http://127.0.0.1:5080/api/playground/samples/status-label/runs` |
 | Approve its plan | `curl -fsS -H 'Content-Type: application/json' -d '{"gate":"plan","approved":true}' http://127.0.0.1:5080/api/playground/runs/<run-id>/decision` |
 | Disable an individual feature | Set its documented flag, for example `Features__Office=false ./scripts/start-workbench`. |
 | Install and start the UI in a second terminal | `npm --prefix src/web ci && npm --prefix src/web run dev` |
-| Open the playground | [http://127.0.0.1:5173](http://127.0.0.1:5173) |
+| Open the workbench | [http://127.0.0.1:5173](http://127.0.0.1:5173) |
 | Verify the frontend | `npm --prefix src/web run test` |
