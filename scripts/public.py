@@ -37,7 +37,10 @@ BODY_RULES = [
     re.compile(rb"(?i)\b(?:password|passwd|pwd|api[_-]?key|token|secret)\b[\"']?\s*[:=]\s*[\"'][^\"'\s]{6,}[\"']"),
 ]
 TITLE = re.compile(r"(?:build|chore|ci|docs|feat|fix|perf|refactor|revert|test)\([a-z][a-z0-9-]*\): [^\n]{5,72}")
-PUBLIC_IDENTITIES = {("TokyoWS Agent", "tokyows-agent@users.noreply.github.com")}
+PUBLIC_IDENTITIES = {
+    ("TokyoWS Agent", "tokyows-agent@users.noreply.github.com"),
+    ("tokyows-repo-agent[bot]", "365116892+tokyows-repo-agent[bot]@users.noreply.github.com"),
+}
 
 
 def git(*args):

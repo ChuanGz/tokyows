@@ -74,6 +74,14 @@ class PublicGuardTests(unittest.TestCase):
                 self.assertEqual(code, 1)
                 self.assertNotIn(probe, output)
 
+    def test_verified_github_app_commit_identity_is_accepted(self):
+        self.write("README.md", "# Goal tracker")
+        self.git("add", "README.md")
+        self.git("config", "user.name", "tokyows-repo-agent[bot]")
+        self.git("config", "user.email", "365116892+tokyows-repo-agent[bot]@users.noreply.github.com")
+        self.git("commit", "-qm", "docs(readme): add synthetic test label")
+        self.assertEqual(self.check("history", "HEAD"), (0, ""))
+
     def test_unapproved_commit_identity_is_blocked(self):
         self.write("README.md", "# Goal tracker")
         self.git("add", "README.md")
