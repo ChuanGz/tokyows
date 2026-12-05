@@ -34,10 +34,12 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
-      - run: |
+      - env:
+          PUBLISHED: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
           ./scripts/install-gitleaks "$RUNNER_TEMP/bin"
           export PATH="$RUNNER_TEMP/bin:$PATH"
-          ./scripts/check-public history
+          ./scripts/check-public history HEAD "$PUBLISHED"
           npm --prefix src/web audit --audit-level=high
 
   quality:
