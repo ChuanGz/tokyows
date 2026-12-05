@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { decideRun, FeatureDisabledError, loadFlags, loadSamples, startRun } from "./api";
 import type { Flags, Report, Sample, WorkflowRun } from "./api";
+import { HomePage } from "./HomePage";
 import { HistoryPage, workflowState } from "./history";
 import { useResource } from "./resource";
 
 const pages = [
+  { key: "home", label: "Home" },
   { key: "workflowPlayground", label: "Playground" },
   { key: "runHistory", label: "Run history" },
 ] as const;
@@ -26,7 +28,13 @@ export function App() {
 }
 
 function Workspace({ flags, refresh }: { flags: Flags; refresh: () => void }) {
-  const [selected, select] = useState<keyof Flags>("workflowPlayground");
+  const [selected, select] = useState<keyof Flags>("home");
+  const [historyId, openHistory] = useState("");
+
+  function showRun(id: string) {
+    openHistory(id);
+    select("runHistory");
+  }
   const enabled = pages.filter((page) => flags[page.key]);
   const active = enabled.find((page) => page.key === selected) ?? enabled[0];
   if (!active) return <Status title="Workflow playground is turned off" action={refresh} />;
@@ -39,7 +47,9 @@ function Workspace({ flags, refresh }: { flags: Flags; refresh: () => void }) {
             onClick={() => { select(page.key); }}>{page.label}</button>
         ))}
       </nav>
-      {active.key === "runHistory" ? <HistoryPage /> : <PlaygroundPage />}
+      {active.key === "home" && <HomePage onOpenHistory={flags.runHistory ? showRun : undefined} />}
+      {active.key === "runHistory" && <HistoryPage initialId={historyId} />}
+      {active.key === "workflowPlayground" && <PlaygroundPage />}
     </>
   );
 }

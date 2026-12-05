@@ -25,6 +25,7 @@ export interface WorkflowRun {
 export interface Flags {
   workflowPlayground: boolean;
   runHistory: boolean;
+  home: boolean;
 }
 
 export interface RunEvent {
@@ -54,7 +55,7 @@ function isSample(value: unknown): value is Sample {
     typeof value.title === "string" && typeof value.request === "string";
 }
 
-function isRunState(value: unknown): value is RunState {
+export function isRunState(value: unknown): value is RunState {
   return typeof value === "string" && runStates.has(value);
 }
 
@@ -85,6 +86,12 @@ async function request(url: string, options: RequestInit): Promise<unknown> {
   throw new Error("Request failed.");
 }
 
+export async function readJson<T>(url: string, options: RequestInit, check: (value: unknown) => value is T): Promise<T> {
+  const value = await request(url, options);
+  if (!check(value)) throw new Error("Invalid response.");
+  return value;
+}
+
 async function readRun(url: string, options: RequestInit): Promise<WorkflowRun> {
   const data = await request(url, options);
   if (!isObject(data) || typeof data.id !== "string" || !isReport(data.report)) {
@@ -98,7 +105,7 @@ export async function loadFlags(signal: AbortSignal): Promise<Flags> {
   if (!isObject(flags) || typeof flags.workflowPlayground !== "boolean") {
     throw new Error("Invalid availability response.");
   }
-  return { workflowPlayground: flags.workflowPlayground, runHistory: flags.runHistory === true };
+  return { workflowPlayground: flags.workflowPlayground, runHistory: flags.runHistory === true, home: flags.home === true };
 }
 
 export async function loadSamples(signal: AbortSignal): Promise<Sample[]> {

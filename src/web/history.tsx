@@ -3,7 +3,7 @@ import { loadHistory } from "./api";
 import type { HistoryRun } from "./api";
 import { useResource } from "./resource";
 
-export function HistoryPage() {
+export function HistoryPage({ initialId = "" }: { initialId?: string }) {
   const { state, refresh } = useResource(loadHistory);
   if (state.kind === "loading") return <p role="status">Loading run history…</p>;
   if (state.kind === "disabled") return <p role="status">Run history is turned off.</p>;
@@ -11,11 +11,13 @@ export function HistoryPage() {
     return <section className="panel"><p role="status">Couldn’t load run history.</p>
       <button className="outline" onClick={refresh} type="button">Try again</button></section>;
   }
-  return <HistoryList runs={state.value} refresh={refresh} />;
+  return <HistoryList runs={state.value} refresh={refresh} initialId={initialId} />;
 }
 
-function HistoryList({ runs, refresh }: { runs: HistoryRun[]; refresh: () => void }) {
-  const [selected, select] = useState("");
+function HistoryList({ runs, refresh, initialId }: {
+  runs: HistoryRun[]; refresh: () => void; initialId: string;
+}) {
+  const [selected, select] = useState(initialId);
   const run = runs.find((item) => item.id === selected) ?? runs[0];
   return (
     <section aria-labelledby="history-title">

@@ -7,6 +7,7 @@
 | Repository checks | Maintainers can review a clean candidate before it leaves their machine. | [Maintainer guide](maintainers.md) |
 | Workflow core | Run ordered stages, pause for approval, and retain structured stage outcomes. | [Flow and design](architecture.md) |
 | Workflow playground API | Start a sample workflow, approve or reject its plan, and fetch its report. | [Feature flag and flow](workflow-playground.md) |
+| Home dashboard | See pending approvals, completed runs, and stops from recent activity. | [Home flow](workbench.md#home) |
 | Run history and evidence | Reopen stable run timelines and resume pending work after restart. | [History flow](run-history.md) |
 | Workflow playground | Review the plan and see each completed stage, a stopped run, or final feedback. | [UI and API flow](workflow-playground.md) |
 
@@ -19,6 +20,7 @@
 | Code style | Roslyn syntax and ESLint | Reject C#, TypeScript, and React comments. Explain behavior and decisions in docs. |
 | Git object format | SHA-256 | Use the existing GitHub history. SourceLink metadata is disabled because the pinned SDK rejects its 64-character revisions. |
 | Workflow core | C# with no runtime package references | Run independently of UI, providers, and storage. |
+| Dashboard projection | C# read model and React | Summarize the same stored runs used by the history page. |
 | Workflow API | ASP.NET Core | Expose feature availability and keep approval and evidence together in atomic JSON snapshots. |
 | Frontend | React, TypeScript, and Vite | Run a same-origin work item and timeline UI with server-controlled decisions. |
 | UI tests | Vitest, jsdom, and Testing Library | Simulate healthy, disabled, stale, and failed requests and inspect rendered outcomes. |
@@ -28,6 +30,7 @@
 
 | Component | Version | Reason |
 | --- | --- | --- |
+| Home API | Preview | Group recent runs into actionable states and link to the timeline. |
 | Local run storage | JSON snapshots, preview | Preserve run evidence and decisions across restarts using .NET libraries. |
 | Workflow playground API | Preview | Start, read, and decide on a fixture-backed workflow run. |
 | .NET | SDK 10.0.404; target net10.0 | Matches the source runtime family. Build uses a patch-compatible SDK. |
@@ -55,7 +58,7 @@
 | Check every committed snapshot | `./scripts/check-public history` |
 | Verify source, comments, and build checks | `./scripts/verify` |
 | Verify the core workflow | `dotnet test --configuration Release` |
-| Start the workflow API | `Data__Directory="$PWD/data" Features__WorkflowPlayground=true Features__RunHistory=true dotnet run --project src/Api --no-launch-profile --urls http://127.0.0.1:5080` |
+| Start the workflow API | `Data__Directory="$PWD/data" Features__WorkflowPlayground=true Features__RunHistory=true Features__Home=true dotnet run --project src/Api --no-launch-profile --urls http://127.0.0.1:5080` |
 | Start a sample run | `curl -fsS -X POST http://127.0.0.1:5080/api/playground/samples/status-label/runs` |
 | Approve its plan | `curl -fsS -H 'Content-Type: application/json' -d '{"gate":"plan","approved":true}' http://127.0.0.1:5080/api/playground/runs/<run-id>/decision` |
 | Install and start the UI in a second terminal | `npm --prefix src/web ci && npm --prefix src/web run dev` |
