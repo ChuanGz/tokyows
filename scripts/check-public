@@ -2,19 +2,27 @@
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 
+case "$(uname -s)" in
+    MINGW*|MSYS*) python_command=python ;;
+    *) python_command=python3 ;;
+esac
+
 case "${1:-}" in
+    message)
+        "$python_command" scripts/public.py message
+        ;;
     staged)
-        python3 scripts/public.py staged
+        "$python_command" scripts/public.py staged
         gitleaks git --staged --redact=100 --no-banner --log-level=error
         ;;
     history)
         git_ref=${2:-HEAD}
         git_oid=$(git rev-parse --verify --end-of-options "$git_ref^{commit}")
-        python3 scripts/public.py history "$git_oid"
+        "$python_command" scripts/public.py history "$git_oid"
         gitleaks git --log-opts="$git_oid" --redact=100 --no-banner --log-level=error
         ;;
     *)
-        echo 'Usage: scripts/check-public staged|history [ref]' >&2
+        echo 'Usage: scripts/check-public message|staged|history [ref]' >&2
         exit 2
         ;;
 esac
