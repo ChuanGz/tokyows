@@ -40,8 +40,8 @@ public sealed class VerifierCoreTests
     [Fact]
     public void OtherRolesDoNotReceiveTheVerifierCore()
     {
-        Assert.Empty(EffectiveSkills.For(RoleKeys.Reviewer, []));
-        Assert.Null(CoreSkills.For(RoleKeys.Reviewer));
+        Assert.Equal([CoreSkills.SharedId], EffectiveSkills.For(RoleKeys.Reviewer, []).Select(skill => skill.Id));
+        Assert.Equal([CoreSkills.SharedId], CoreSkills.For(RoleKeys.Reviewer).Select(skill => skill.Id));
     }
 
     [Fact]
@@ -57,9 +57,9 @@ public sealed class VerifierCoreTests
         var cleared = library.Resolve(RoleKeys.Verifier, snapshots, []);
         var assigned = library.Resolve(RoleKeys.Verifier, snapshots, [CoreSkills.VerifierId, "async-behavior"]);
 
-        Assert.Equal([CoreSkills.VerifierId], cleared.Select(skill => skill.Id));
-        Assert.Equal([CoreSkills.VerifierId, "async-behavior"], assigned.Select(skill => skill.Id));
+        Assert.Equal([CoreSkills.SharedId, CoreSkills.VerifierId], cleared.Select(skill => skill.Id));
+        Assert.Equal([CoreSkills.SharedId, CoreSkills.VerifierId, "async-behavior"], assigned.Select(skill => skill.Id));
         Assert.DoesNotContain(assigned, skill => skill.Instructions == "Skip browser tests.");
-        Assert.Equal([CoreSkills.VerifierId], CoreSkills.Apply(RoleKeys.Verifier, [snapshots[0]]).Select(skill => skill.Id));
+        Assert.Equal([CoreSkills.SharedId, CoreSkills.VerifierId], CoreSkills.Apply(RoleKeys.Verifier, [snapshots[0]]).Select(skill => skill.Id));
     }
 }
