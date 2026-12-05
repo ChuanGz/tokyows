@@ -3,7 +3,12 @@ import subprocess
 import sys
 from pathlib import Path
 
-PUBLIC_LICENSE_ROOT = "24076c73f16be925dfa7e5fe5ce7f3ce79278c996e21695fd00bf06e72cf1852"
+PUBLIC_METADATA_EXCEPTIONS = {
+    # Public license root.
+    "24076c73f16be925dfa7e5fe5ce7f3ce79278c996e21695fd00bf06e72cf1852",
+    # GitHub-generated merge of PR #4, already published on main.
+    "ac4a3a91dcb83ec0798cc72a0025bb8e81bdfb47cf6a8e1c9d8ffe9d726926e4",
+}
 GITHUB_MERGE_COMMITTER = ("GitHub", "noreply@github.com")
 
 ROOT_FILES = {
@@ -136,7 +141,7 @@ def main():
     seen = set()
     for commit in commits.decode().splitlines():
         check_tree(git("ls-tree", "-rz", commit), terms, seen)
-        if commit == PUBLIC_LICENSE_ROOT:
+        if commit in PUBLIC_METADATA_EXCEPTIONS:
             continue
         info = git("show", "-s", "--format=%an%x00%ae%x00%cn%x00%ce%x00%P%x00%B", commit)
         author, author_email, committer, committer_email, parents, message = info.split(b"\0", 5)
