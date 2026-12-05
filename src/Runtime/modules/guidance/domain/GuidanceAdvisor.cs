@@ -30,7 +30,7 @@ internal sealed class GuidanceAdvisor(
         var scratch = Path.Combine(options.ScratchDirectory, scope.Replace(':', '_'));
         Directory.CreateDirectory(scratch);
 
-        var prompt = prompts.ForGuidance(profile, skills.Resolve(request.Skills, profile.Skills), profiles.ReadMemory(profile), request);
+        var prompt = prompts.ForGuidance(profile, skills.Resolve(profile.RoleKey, request.Skills, profile.Skills), profiles.ReadMemory(profile), request);
         var response = await models.InvokeAsync(
             new ModelCall(metering.NextCallRef(scope), profile.Provider, profile.Model, profile.Effort, prompt.Prompt, prompt.OutputSchemaJson, scratch, AccessMode.ReadOnly, [], options.AttemptTimeout, $"{RoleKeys.TeamLead}/guidance"),
             cancellationToken);

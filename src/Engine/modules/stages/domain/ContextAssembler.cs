@@ -137,7 +137,7 @@ internal sealed class ContextAssembler(IHandoffs handoffs, IDecisions decisions,
             stage.NeedsWorkspace ? run.WorkspacePath : null,
             attempt.Area,
             agent,
-            agent is null ? null : await skills.ForRunAsync(session, run.Id, agent.Skills));
+            agent is null ? null : CoreSkills.Apply(attempt.RoleKey, await skills.ForRunAsync(session, run.Id, agent.Skills)));
     }
 
     public async Task<(IReadOnlyList<ContextSection> Sections, string? WorkspacePath)> ForQuestionAsync(DbSession session, string runId)
