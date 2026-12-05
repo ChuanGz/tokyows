@@ -98,6 +98,14 @@ class PublicGuardTests(unittest.TestCase):
         self.git("commit", "-qm", "docs(readme): add synthetic test label")
         self.assertEqual(self.check_history(), (0, ""))
 
+    def test_repository_owner_public_commit_identity_is_accepted(self):
+        self.write("README.md", "# Goal tracker")
+        self.git("add", "README.md")
+        self.git("config", "user.name", "ChuanGz")
+        self.git("config", "user.email", "11769112+ChuanGz@users.noreply.github.com")
+        self.git("commit", "-qm", "docs(readme): add synthetic test label")
+        self.assertEqual(self.check_history(), (0, ""))
+
     def test_unapproved_commit_identity_is_blocked(self):
         self.write("README.md", "# Goal tracker")
         self.git("add", "README.md")
