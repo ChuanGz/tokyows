@@ -6,7 +6,7 @@ survive restarts and stay outside Git.
 | Database | Owner | Holds |
 | --- | --- | --- |
 | `playground.db` | Playground and run history | Replayed runs, their timelines, and plan decisions. |
-| `tokyows.db` | Engine | Runs, stages, attempts, gates, decisions, evidence, the event log, jobs, and versions of the flow, team, pool, skills, and connections. |
+| `tokyows.db` | Engine | Runs, stages, attempts, gates, decisions, evidence, lessons, the event log, jobs, and versions of the flow, team, pool, skills, and connections. |
 
 ## Playground
 
@@ -37,6 +37,7 @@ erDiagram
     runs ||--o{ event_log : "timeline"
     runs ||--o{ jobs : "queues"
     runs ||--o{ usage_calls : "meters"
+    runs ||--o{ lessons : "teaches"
 ```
 
 Each engine module declares its own tables. A run ID links a module’s rows to

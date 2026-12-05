@@ -10,8 +10,10 @@ See the [license](LICENSE) for the applicable terms.
 
 The [workbench](docs/workbench.md) is a control room for an agent team: Home,
 Runs, Flow, Knowledge, Team, Skills, Work, Connect, Growth, Pool, Office 3D, and
-Settings. Agents work through the CLI found on your machine. Demo mode runs a
-Goal Tracker sample without any agent CLI.
+Settings. Agents work through the CLI found on your machine. Demo mode replays a
+[Goal Tracker sprint](docs/demo-sprint.md) without any agent CLI: questions
+between Agents, operator decisions, Team Lead guidance, rework, lessons, and
+Growth proposals.
 
 The [Agent Workflow Playground](docs/workflow-playground.md) replays analysis,
 plan review, implementation, verification, and feedback for synthetic work
