@@ -16,10 +16,12 @@ function providerProblems(agent: AgentProfile, providers: PoolProvider[]): strin
   return problems;
 }
 
-export const verifierCore = { id: "verifier-core", version: "core-1" };
+const coreVersion = "core-1";
+const roleCores: Record<string, string> = { verifier: "verifier-core", analyst: "analyst-core", architect: "architect-core", "backend-engineer": "backend-core", "frontend-engineer": "frontend-core", reviewer: "reviewer-core" };
 
 export function coreSkillsFor(roleKey: string): { id: string; version: string }[] {
-  return roleKey === "verifier" ? [verifierCore] : [];
+  const role = roleCores[roleKey];
+  return [{ id: "team-communication", version: coreVersion }, ...(role ? [{ id: role, version: coreVersion }] : [])];
 }
 
 export function parseSkillList(text: string): string[] {

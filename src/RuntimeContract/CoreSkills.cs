@@ -2,8 +2,10 @@ namespace TokyoWS.Runtime.Contract;
 
 public static class CoreSkills
 {
+    public const string CoreVersion = "core-1";
+    public const string SharedId = "team-communication";
     public const string VerifierId = "verifier-core";
-    public const string VerifierVersion = "core-1";
+    public const string VerifierVersion = CoreVersion;
 
     public const string VerifierInstructions = """
         # Skill: verifier-core
@@ -37,19 +39,46 @@ public static class CoreSkills
         Keep verified scenarios, evidence references, and reusable lessons through the existing knowledge mechanisms.
         """;
 
-    public static SkillSnapshot? For(string roleKey) =>
-        string.Equals(roleKey, RoleKeys.Verifier, StringComparison.Ordinal)
-            ? new SkillSnapshot(VerifierId, VerifierVersion, VerifierInstructions)
-            : null;
+    public const string SharedInstructions = """
+        # Skill: team-communication
+
+        This baseline is mandatory for every role. Write so a person following the run understands the question, evidence, decision, and next action quickly.
+
+        ## Writing
+        1. Lead with the answer, finding, or request. Use short, natural sentences.
+        2. Explain once and reference details elsewhere. Every sentence adds information.
+        3. Keep the context that changes the action: the criterion, record, contract version, conditions, and uncertainty.
+        4. Give brief evidence-backed reasoning. Use a table, flow diagram, or formula when it is more compact than prose.
+        5. Match structure to complexity. Preserve business rules, thresholds, exceptions, and the strength of every obligation.
+
+        ## Exchanges
+        - Question: state the specific uncertainty, the checks already made, and why the answer matters.
+        - Answer: give the answer first, then the evidence, the consequence, and the unresolved part. Mark it resolved only when no gap remains.
+        - Handoff or finding: state the goal, the decision or result, supporting references, the remaining risk, and the next owner and action.
+        - Operator decision: state the choice, its consequence, and your recommendation.
+        - Team Lead: check that the requester understands the problem, correct it when needed, answer the request, and recommend one next action using the trace, knowledge, and lessons. For a retry, explain what changed.
+        - Cite real run evidence and never invent it.
+        """;
+
+    private static readonly Dictionary<string, SkillSnapshot> RoleCores = new Dictionary<string, SkillSnapshot>(StringComparer.Ordinal)
+    {
+        [RoleKeys.Verifier] = new(VerifierId, CoreVersion, VerifierInstructions),
+        [RoleKeys.Analyst] = new("analyst-core", CoreVersion, RoleCoreText.Analyst),
+        [RoleKeys.Architect] = new("architect-core", CoreVersion, RoleCoreText.Architect),
+        [RoleKeys.BackendEngineer] = new("backend-core", CoreVersion, RoleCoreText.Backend),
+        [RoleKeys.FrontendEngineer] = new("frontend-core", CoreVersion, RoleCoreText.Frontend),
+        [RoleKeys.Reviewer] = new("reviewer-core", CoreVersion, RoleCoreText.Reviewer),
+    };
+
+    public static IReadOnlyList<SkillSnapshot> For(string roleKey)
+    {
+        var shared = new SkillSnapshot(SharedId, CoreVersion, SharedInstructions);
+        return RoleCores.TryGetValue(roleKey, out var role) ? [shared, role] : [shared];
+    }
 
     public static IReadOnlyList<SkillSnapshot> Apply(string roleKey, IReadOnlyList<SkillSnapshot>? custom)
     {
         var core = For(roleKey);
-        if (core is null)
-        {
-            return custom ?? [];
-        }
-
-        return [core, .. (custom ?? []).Where(skill => !string.Equals(skill.Id, core.Id, StringComparison.OrdinalIgnoreCase))];
+        return [.. core, .. (custom ?? []).Where(skill => !core.Any(item => string.Equals(item.Id, skill.Id, StringComparison.OrdinalIgnoreCase)))];
     }
 }
