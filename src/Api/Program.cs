@@ -19,7 +19,7 @@ app.Use(async (context, next) =>
 
 app.MapGet("/health", () => Results.Ok(new { status = "ready" }));
 app.MapWorkflowPlayground();
-app.Run();
+await app.RunAsync();
 
 namespace TokyoWS.Api
 {

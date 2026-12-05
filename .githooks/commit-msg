@@ -1,3 +1,8 @@
 #!/bin/sh
 set -eu
-python3 scripts/public.py message "$1"
+case "$1" in
+    "$(git rev-parse --git-path COMMIT_EDITMSG)"|"$(git rev-parse --git-path MERGE_MSG)") ;;
+    *) echo 'Expected a Git commit message file.' >&2; exit 1 ;;
+esac
+test -f "$1" && test ! -L "$1"
+python3 scripts/public.py message < "$1"

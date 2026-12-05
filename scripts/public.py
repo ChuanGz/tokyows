@@ -120,15 +120,21 @@ def main():
     command = sys.argv[1]
     terms = private_terms()
     if command == "message":
-        check_message(Path(sys.argv[2]).read_bytes(), terms)
+        check_message(sys.stdin.buffer.read(), terms)
         return
     if command == "staged":
         check_tree(git("ls-files", "--stage", "-z"), terms, set(), indexed=True)
         return
     if command != "history":
         fail("unknown check mode")
+    revision = sys.argv[2]
+    if not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", revision):
+        fail("history requires a full Git commit ID")
+    commits = subprocess.check_output(
+        ["git", "rev-list", "--stdin", "--"], input=f"{revision}\n".encode()
+    )
     seen = set()
-    for commit in git("rev-list", sys.argv[2], "--").decode().splitlines():
+    for commit in commits.decode().splitlines():
         check_tree(git("ls-tree", "-rz", commit), terms, seen)
         if commit == PUBLIC_LICENSE_ROOT:
             continue
