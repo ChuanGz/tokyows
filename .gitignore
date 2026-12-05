@@ -1,6 +1,7 @@
 /data/
 /.local/
-/coverage/
+coverage/
+coverage.opencover.xml
 /node_modules/
 node_modules/
 dist/

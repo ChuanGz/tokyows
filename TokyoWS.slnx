@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Api/TokyoWS.Api.csproj" />
+    <Project Path="src/Core/TokyoWS.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Api/TokyoWS.Api.Tests.csproj" />
+    <Project Path="tests/Core/TokyoWS.Core.Tests.csproj" />
+  </Folder>
+</Solution>

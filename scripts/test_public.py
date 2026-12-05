@@ -29,15 +29,31 @@ class PublicGuardTests(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8")
 
-    def check(self, *args):
+    def check(self, *args, message=None):
         result = subprocess.run(
             [sys.executable, str(SCRIPT), *args],
             cwd=self.root,
+            input=message,
             capture_output=True,
             text=True,
             check=False,
         )
         return result.returncode, result.stderr
+
+    def check_history(self):
+        revision = self.git("rev-parse", "HEAD").stdout.decode().strip()
+        return self.check("history", revision)
+
+    def test_history_requires_a_full_commit_id(self):
+        code, output = self.check("history", "HEAD")
+        self.assertEqual(code, 1)
+        self.assertIn("full Git commit ID", output)
+
+    def test_commit_message_is_read_from_standard_input(self):
+        self.assertEqual(self.check("message", message="docs(readme): update setup notes"), (0, ""))
+        code, output = self.check("message", message="Update setup notes")
+        self.assertEqual(code, 1)
+        self.assertIn("commit subject", output)
 
     def test_clean_synthetic_candidate_passes(self):
         self.write("README.md", "# Goal tracker\n")
@@ -59,7 +75,7 @@ class PublicGuardTests(unittest.TestCase):
         self.write("README.md", "# Goal tracker")
         self.git("commit", "-qam", "docs(readme): remove synthetic test label")
         self.assertEqual(self.check("staged"), (0, ""))
-        code, output = self.check("history", "HEAD")
+        code, output = self.check_history()
         self.assertEqual(code, 1)
         self.assertNotIn(terms, output)
 
@@ -74,12 +90,20 @@ class PublicGuardTests(unittest.TestCase):
                 self.assertEqual(code, 1)
                 self.assertNotIn(probe, output)
 
+    def test_verified_github_app_commit_identity_is_accepted(self):
+        self.write("README.md", "# Goal tracker")
+        self.git("add", "README.md")
+        self.git("config", "user.name", "tokyows-repo-agent[bot]")
+        self.git("config", "user.email", "365116892+tokyows-repo-agent[bot]@users.noreply.github.com")
+        self.git("commit", "-qm", "docs(readme): add synthetic test label")
+        self.assertEqual(self.check_history(), (0, ""))
+
     def test_unapproved_commit_identity_is_blocked(self):
         self.write("README.md", "# Goal tracker")
         self.git("add", "README.md")
         self.git("config", "user.name", "Synthetic Human")
         self.git("commit", "-qm", "docs(readme): add synthetic test label")
-        self.assertEqual(self.check("history", "HEAD")[0], 1)
+        self.assertEqual(self.check_history()[0], 1)
 
     @unittest.skipUnless(hasattr(os, "symlink"), "requires symbolic links")
     def test_symbolic_link_is_blocked(self):
