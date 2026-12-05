@@ -14,6 +14,7 @@ function detail(state: RunState, overrides: Partial<RunDetail> = {}): RunDetail 
     questions: [],
     findings: [],
     notifications: [],
+    lessons: [],
     ...overrides,
   };
 }

@@ -18,12 +18,38 @@ describe("KnowledgePage", () => {
     expect(screen.getByText("Team Lead knowledge")).toBeDefined();
   });
 
+  it("lists the lessons the team learned from runs", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(Response.json([
+      {
+        id: "l1", runId: "run 1", workLabel: "GOAL-3: Show progress", stageKey: "implement", kind: "correction", situation: "Aoi asked about NaN%",
+        lesson: "Name every boundary case", reason: "The advice missed one case.", sourceId: "g1", recordedBy: "Operator", createdAt: "2026-01-01T00:00:00Z",
+      },
+    ]))));
+    render(<KnowledgePage />);
+    expect(await screen.findByText("Name every boundary case")).toBeDefined();
+    expect(screen.getByText("Team Lead corrected")).toBeDefined();
+    expect(screen.getByRole("link", { name: "GOAL-3: Show progress" }).getAttribute("href")).toBe("#/runs/run%201");
+  });
+
+  it("explains when there are no lessons yet or they cannot be loaded", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(Response.json([]))));
+    render(<KnowledgePage />);
+    expect(await screen.findByText(/No lessons yet/)).toBeDefined();
+    cleanup();
+    vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new Error("offline"))));
+    render(<KnowledgePage />);
+    expect(await screen.findByText("Lessons could not be loaded: offline")).toBeDefined();
+  });
+
   it("ignores blank submissions", () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
+    const urls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn((url: string) => {
+      urls.push(url);
+      return Promise.resolve(Response.json([]));
+    }));
     render(<KnowledgePage />);
     fireEvent.submit(screen.getByLabelText("Search").closest("form") as HTMLFormElement);
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(urls.filter((url) => url.includes("?q="))).toHaveLength(0);
   });
 
   it("lists hits and source failures", async () => {

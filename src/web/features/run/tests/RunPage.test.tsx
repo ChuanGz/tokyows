@@ -7,7 +7,7 @@ const detail = (patch: Record<string, unknown> = {}) => ({
     id: "r1", revision: 1, state: "Running", stateReason: "Waiting on build", workLabel: "Ship feature", startedBy: "sam", createdAt: "2026-01-01T00:00:00Z",
     repositoryKey: "repo", flowVersion: 2, teamVersion: 3, workspacePath: "C:/ws", stageKey: "analyze", workItem: { url: "http://x/1", reference: { source: "jira", key: "A-1" } },
   },
-  decisions: [], gates: [], alerts: [], attempts: [], findings: [], handoffs: [], questions: [], guidance: [{ id: "g", requestType: "Ideas", status: "Pending", trace: [], reply: null, proposal: null, diagnosis: null, goal: "Goal", purpose: "p", question: "q" }],
+  decisions: [], gates: [], alerts: [], attempts: [], findings: [], handoffs: [], questions: [], lessons: [], guidance: [{ id: "g", requestType: "Ideas", status: "Pending", trace: [], reply: null, proposal: null, diagnosis: null, goal: "Goal", purpose: "p", question: "q" }],
   ...patch,
 });
 
@@ -58,12 +58,26 @@ describe("RunPage", () => {
     render(<RunPage runId="r1" />);
     await screen.findByText("Ship feature");
     for (const [tab, text] of [
-      ["Reports (A/D)", /No Analyze/], ["Work", "No attempts yet."], ["Handoffs", "No handoffs yet."], ["Team Lead (1)", "Goal"],
+      ["Reports (A/D)", /No Analyze/], ["Work", "No attempts yet."], ["Handoffs", "No handoffs yet."], ["Team Lead (1)", "Goal"], ["Lessons", /not taught the team a lesson/],
       ["Operator stand-in", /./], ["Evidence", "No evidence yet."], ["Usage", "No model calls yet."], ["Timeline", "No history yet."],
     ] as const) {
       fireEvent.click(screen.getByRole("tab", { name: tab }));
       if (tab !== "Operator stand-in") expect((await screen.findAllByText(text)).length).toBeGreaterThan(0);
     }
+  });
+
+  it("lists the lessons a run taught the team", async () => {
+    const lesson = {
+      id: "l1", runId: "r1", workLabel: "A-1: Ship feature", stageKey: "analyze", kind: "decision", situation: "How should a percentage be rounded?",
+      lesson: "Round down", reason: "100% must mean done.", sourceId: "d1", recordedBy: "Operator", createdAt: "2026-01-01T00:00:00Z",
+    };
+    route({ "/api/runs/r1": () => Response.json(detail({ lessons: [lesson] })) });
+    render(<RunPage runId="r1" />);
+    fireEvent.click(await screen.findByRole("tab", { name: "Lessons (1)" }));
+    expect(await screen.findByText("Round down")).toBeDefined();
+    expect(screen.getByText("Operator decision")).toBeDefined();
+    expect(screen.getByText("Situation: How should a percentage be rounded?")).toBeDefined();
+    expect(screen.queryByRole("link", { name: "A-1: Ship feature" })).toBeNull();
   });
 
   it("explains a run that cannot be loaded", async () => {

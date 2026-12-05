@@ -285,6 +285,22 @@ export interface NotificationRecord {
   createdAt: string;
 }
 
+export type LessonKind = "decision" | "correction" | "confirmed-advice" | "change-request";
+
+export interface LessonRecord {
+  id: string;
+  runId: string;
+  workLabel: string;
+  stageKey: string;
+  kind: LessonKind;
+  situation: string;
+  lesson: string;
+  reason: string;
+  sourceId: string;
+  recordedBy: string;
+  createdAt: string;
+}
+
 export interface RunDetail {
   run: RunRecord;
   attempts: AttemptRecord[];
@@ -296,6 +312,7 @@ export interface RunDetail {
   questions: QuestionRecord[];
   findings: FindingRecord[];
   notifications: NotificationRecord[];
+  lessons: LessonRecord[];
 }
 
 export type TimelineCategory = "Run" | "Stage" | "Work" | "Handoff" | "Human" | "Escalation" | "Alert";

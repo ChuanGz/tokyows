@@ -2,7 +2,9 @@ import { useState } from "react";
 import type { SubmitEvent } from "react";
 import { engine } from "../../../engine-client/client";
 import type { KnowledgeSearch } from "../../../engine-client/types";
+import { usePolling } from "../../../engine-client/usePolling";
 import { Button, Empty, Notice, Section } from "../../../ui/controls";
+import { LessonList } from "../../../ui/LessonList";
 import { HitList } from "../components/HitList";
 import { TeamLeadCards } from "../components/TeamLeadCards";
 
@@ -30,7 +32,7 @@ export function KnowledgePage() {
       <header className="page-header">
         <div>
           <h1>Knowledge</h1>
-          <p>Searches local work items, Jira, and Confluence. The Analyst gets the same results as context.</p>
+          <p>Searches local work items, Jira, Confluence, and the lessons the team learned from earlier runs. The Analyst gets the same results as context.</p>
         </div>
       </header>
 
@@ -41,8 +43,29 @@ export function KnowledgePage() {
         </Button>
       </form>
 
-      {query.trim().length === 0 ? <TeamLeadCards /> : <SearchOutcome error={error} result={result} />}
+      {query.trim().length === 0 ? (
+        <>
+          <TeamLessons />
+          <TeamLeadCards />
+        </>
+      ) : (
+        <SearchOutcome error={error} result={result} />
+      )}
     </>
+  );
+}
+
+function TeamLessons() {
+  const lessons = usePolling(engine.lessons, "", 10000);
+  return (
+    <Section title="Lessons learned from runs">
+      <p className="small muted">
+        Operator decisions, rejected gates, and corrections to the Team Lead&apos;s advice are recorded here. Later runs get the relevant lessons as context.
+      </p>
+      {lessons.error && <Notice tone="warning">Lessons could not be loaded: {lessons.error}</Notice>}
+      {lessons.data?.length === 0 && <Empty>No lessons yet. Decide, reject a gate with a note, or correct the Team Lead&apos;s advice in a run.</Empty>}
+      {lessons.data && lessons.data.length > 0 && <LessonList lessons={lessons.data} />}
+    </Section>
   );
 }
 
