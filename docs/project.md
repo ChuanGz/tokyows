@@ -25,13 +25,14 @@
 | Code style | Roslyn syntax and ESLint | Reject C#, TypeScript, and React comments. Explain behavior and decisions in docs. |
 | Git object format | SHA-256 | Use the existing GitHub history. SourceLink metadata is disabled because the pinned SDK rejects its 64-character revisions. |
 | Workflow core | C# with no runtime package references | Run independently of UI, providers, and storage. |
-| Team | C# and React | Local roster snapshots with revision checks. |
+| Team | C# and React | Local roster versions with revision checks. |
 | Pool | C# and React | Versioned candidate availability used by the replay runner. |
 | Office | C# and React | Procedural Three.js scene backed by recorded activity. |
 | Growth | C# and React | C# proposal decisions and a React review screen. |
-| Flow definitions | C# validation and local snapshots | Pin the active revision when starting a run. |
+| Flow definitions | C# validation and local versions | Pin the active revision when starting a run. |
 | Dashboard projection | C# read model and React | Summarize the same stored runs used by the history page. |
-| Workflow API | ASP.NET Core | Expose feature availability and keep approval and evidence together in atomic JSON snapshots. |
+| Local storage | SQLite | Relational, durable state for runs, evidence, and versions. JSON snapshots remain until each feature moves. |
+| Workflow API | ASP.NET Core | Expose feature availability and keep approval and evidence together in one atomic write. |
 | Frontend | React, TypeScript, and Vite | Run a same-origin work item and timeline UI with server-controlled decisions. |
 | UI tests | Vitest, jsdom, and Testing Library | Simulate healthy, disabled, stale, and failed requests and inspect rendered outcomes. |
 | CI | GitHub Actions, SonarQube Cloud | Run repeatable checks and assess new code. |
@@ -46,7 +47,7 @@
 | Growth API | Preview | Save a proposal by attempt and record a human decision. |
 | Flow API | Preview | Read stage order and save feedback changes with an expected revision. |
 | Home API | Preview | Group recent runs into actionable states and link to the timeline. |
-| Local run storage | JSON snapshots, preview | Preserve run evidence and decisions across restarts using .NET libraries. |
+| Local run storage | JSON snapshots, preview; SQLite selected as the replacement | Preserve run evidence and decisions across restarts. The SQLite package row is added with the change that references it. |
 | Workflow playground API | Preview | Start, read, and decide on a fixture-backed workflow run. |
 | Three.js and types | 0.187.0 | Reuse the source renderer for camera and scene geometry. [MIT license](../src/web/public/licenses/three.html). |
 | .NET | SDK 10.0.404; target net10.0 | Matches the source runtime family. Build uses a patch-compatible SDK. |
