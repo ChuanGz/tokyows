@@ -29,6 +29,7 @@ app.MapGet("/health", () => Results.Ok(new { status = "ready" }));
 app.MapWorkflowPlayground();
 app.MapHomeDashboard();
 app.MapFlowEditor();
+app.MapTeamBoard();
 await app.RunAsync();
 
 namespace TokyoWS.Api

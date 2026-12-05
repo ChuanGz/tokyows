@@ -65,3 +65,34 @@ export function loadFlow(signal: AbortSignal): Promise<FlowView> {
 export function saveFlow(revision: number, feedback: boolean, signal: AbortSignal): Promise<FlowView> {
   return readJson("/api/flow", jsonRequest("PUT", { revision, feedback }, signal), isFlow);
 }
+
+type Assignment = "primary" | "backup";
+
+interface TeamSeat {
+  key: string;
+  role: string;
+  assignment: Assignment;
+}
+
+export interface TeamRoster {
+  revision: number;
+  seats: TeamSeat[];
+}
+
+function isTeamSeat(value: unknown): value is TeamSeat {
+  return isObject(value) && typeof value.key === "string" && typeof value.role === "string" &&
+    (value.assignment === "primary" || value.assignment === "backup");
+}
+
+function isTeam(value: unknown): value is TeamRoster {
+  return isObject(value) && typeof value.revision === "number" &&
+    Array.isArray(value.seats) && value.seats.every(isTeamSeat);
+}
+
+export function loadTeam(signal: AbortSignal): Promise<TeamRoster> {
+  return readJson("/api/team", { signal }, isTeam);
+}
+
+export function assignSeat(role: string, revision: number, assignment: Assignment, signal: AbortSignal): Promise<TeamRoster> {
+  return readJson("/api/team/" + encodeURIComponent(role), jsonRequest("PUT", { revision, assignment }, signal), isTeam);
+}

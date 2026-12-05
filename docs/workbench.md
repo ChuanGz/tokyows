@@ -33,3 +33,17 @@ flowchart LR
 An operator can review stage order and the mandatory plan gate. The first
 editor supports changing the optional feedback stage. Approval stays before
 implementation. Use `Features__Flow` to enable this view and its API.
+
+## Team
+
+```mermaid
+flowchart LR
+    A["Inspect each workflow role"] --> B["Choose its primary or backup seat"]
+    B --> C{"Roster revision is current?"}
+    C -->|Yes| D["Save the sample assignment"]
+    C -->|No| E["Refresh and review"]
+```
+
+An operator keeps the roles covered and sees which sample seat is primary.
+Assignments live in the private data directory. Enable the roster using
+`Features__Team`.

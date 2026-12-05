@@ -60,6 +60,25 @@ public sealed class WorkbenchViewsTests : IDisposable
         return report.GetProperty("report");
     }
 
+    [Fact]
+    public async Task TeamAssignmentPersistsAndRejectsAStaleRevision()
+    {
+        using (var factory = Start("Team"))
+        using (var client = factory.CreateClient())
+        {
+            using var saved = await client.PutAsJsonAsync("/api/team/plan", new { revision = 1, assignment = "backup" });
+            using var conflict = await client.PutAsJsonAsync("/api/team/plan", new { revision = 1, assignment = "primary" });
+            Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+            Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
+        }
+
+        using var restarted = Start("Team");
+        using var reader = restarted.CreateClient();
+        var roster = await reader.GetFromJsonAsync<JsonElement>("/api/team");
+        var plan = Assert.Single(roster.GetProperty("seats").EnumerateArray(), seat => seat.GetProperty("key").GetString() == "plan");
+        Assert.Equal("backup", plan.GetProperty("assignment").GetString());
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(data))
