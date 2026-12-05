@@ -12,6 +12,7 @@ internal static class WorkflowPlayground
             runHistory = WorkbenchFeatures.Enabled(app.Configuration, "RunHistory"),
             home = WorkbenchFeatures.Enabled(app.Configuration, "Home"),
             flow = WorkbenchFeatures.Enabled(app.Configuration, "Flow"),
+            growth = WorkbenchFeatures.Enabled(app.Configuration, "Growth"),
             office = WorkbenchFeatures.Enabled(app.Configuration, "Office"),
             pool = WorkbenchFeatures.Enabled(app.Configuration, "Pool"),
             team = WorkbenchFeatures.Enabled(app.Configuration, "Team"),

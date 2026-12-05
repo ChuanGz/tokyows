@@ -71,3 +71,7 @@ main { padding-bottom: 38px; }
 .office-floor h2 { margin-bottom: 14px; }
 .office-canvas { display: block; width: 100%; height: auto; border-radius: 12px; }
 .office-canvas[hidden] { display: none; }
+
+.proposal-form { display: grid; gap: 9px; margin-top: 15px; }
+.proposal-form select, .proposal-form textarea { font: inherit; padding: 7px; color: inherit; border: 1px solid #63816b; border-radius: 6px; background: transparent; }
+.proposal-form .primary { justify-self: start; }

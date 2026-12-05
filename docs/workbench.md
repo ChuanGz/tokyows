@@ -75,3 +75,17 @@ A learner can see where work is waiting and which station last handled it.
 The office is read-only and uses original procedural geometry. Refresh the
 view after changing an assignment or completing a run. Enable it with
 `Features__Office`. The workstation list remains available without WebGL 2.
+
+## Growth
+
+```mermaid
+flowchart LR
+    A["Open evidence from a stopped run"] --> B["Propose a change linked to its attempt"]
+    B --> C["Operator reviews the proposal"]
+    C -->|Accept| D["Keep the approval and evidence for follow-up"]
+    C -->|Reject| E["Keep the rejection and evidence for audit"]
+```
+
+Use a specific verification failure to explain what should change. A proposal
+keeps the evidence and the operator’s decision. Approval records intent for a
+future trial. Enable this view with `Features__Growth`.

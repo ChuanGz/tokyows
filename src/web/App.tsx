@@ -4,6 +4,7 @@ import type { Flags, Report, Sample, WorkflowRun } from "./api";
 import { TeamPage } from "./TeamPage";
 import { PoolPage } from "./PoolPage";
 import { OfficePage } from "./OfficePage";
+import { GrowthPage } from "./GrowthPage";
 import { FlowPage } from "./FlowPage";
 import { HomePage } from "./HomePage";
 import { HistoryPage, workflowState } from "./history";
@@ -14,6 +15,7 @@ const pages = [
   { key: "workflowPlayground", label: "Playground" },
   { key: "runHistory", label: "Run history" },
   { key: "flow", label: "Flow" },
+  { key: "growth", label: "Growth" },
   { key: "team", label: "Team" },
   { key: "pool", label: "Pool" },
   { key: "office", label: "Office 3D" },
@@ -51,6 +53,7 @@ function Workspace({ flags, refresh }: { flags: Flags; refresh: () => void }) {
     runHistory: <HistoryPage initialId={historyId} />,
     workflowPlayground: <PlaygroundPage />,
     flow: <FlowPage />,
+    growth: <GrowthPage />,
     office: <OfficePage />,
     pool: <PoolPage />,
     team: <TeamPage />,

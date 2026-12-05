@@ -156,3 +156,50 @@ function isOffice(value: unknown): value is OfficeView {
 export function loadOffice(signal: AbortSignal): Promise<OfficeView> {
   return readJson("/api/office", { signal }, isOffice);
 }
+
+interface GrowthEvidence {
+  runId: string;
+  attemptId: string;
+  title: string;
+  evidence: string;
+}
+
+interface GrowthProposal {
+  id: string;
+  source: GrowthEvidence;
+  change: string;
+  accepted: boolean | null;
+}
+
+export interface GrowthView {
+  sources: GrowthEvidence[];
+  proposals: GrowthProposal[];
+}
+
+function isGrowthEvidence(value: unknown): value is GrowthEvidence {
+  return isObject(value) && typeof value.runId === "string" && typeof value.attemptId === "string" &&
+    typeof value.title === "string" && typeof value.evidence === "string";
+}
+
+function isGrowthProposal(value: unknown): value is GrowthProposal {
+  return isObject(value) && typeof value.id === "string" && isGrowthEvidence(value.source) &&
+    typeof value.change === "string" && (typeof value.accepted === "boolean" || value.accepted === null);
+}
+
+function isGrowth(value: unknown): value is GrowthView {
+  return isObject(value) && Array.isArray(value.sources) && value.sources.every(isGrowthEvidence) &&
+    Array.isArray(value.proposals) && value.proposals.every(isGrowthProposal);
+}
+
+export function loadGrowth(signal: AbortSignal): Promise<GrowthView> {
+  return readJson("/api/growth", { signal }, isGrowth);
+}
+
+export function draftGrowth(runId: string, change: string, signal: AbortSignal): Promise<GrowthProposal> {
+  return readJson("/api/growth/proposals", jsonRequest("POST", { runId, change }, signal), isGrowthProposal);
+}
+
+export function reviewGrowth(id: string, accepted: boolean, signal: AbortSignal): Promise<GrowthProposal> {
+  return readJson("/api/growth/proposals/" + encodeURIComponent(id) + "/decision",
+    jsonRequest("POST", { accepted }, signal), isGrowthProposal);
+}

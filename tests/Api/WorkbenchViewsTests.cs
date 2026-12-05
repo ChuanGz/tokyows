@@ -114,6 +114,43 @@ public sealed class WorkbenchViewsTests : IDisposable
         Assert.Equal("Show the next milestone", desk.GetProperty("work").GetString());
     }
 
+    [Fact]
+    public async Task GrowthRetainsTheFailedAttemptAndHumanDecision()
+    {
+        using var factory = Start("Growth", "WorkflowPlayground");
+        using var client = factory.CreateClient();
+        using var started = await client.PostAsync("/api/playground/samples/missing-evidence/runs", content: null);
+        var run = await started.Content.ReadFromJsonAsync<JsonElement>();
+        var id = run.GetProperty("id").GetGuid();
+        var report = await Finish(client, started.Headers.Location!);
+        Assert.Equal("stopped", report.GetProperty("state").GetString());
+
+        var growth = await client.GetFromJsonAsync<JsonElement>("/api/growth");
+        var source = Assert.Single(growth.GetProperty("sources").EnumerateArray());
+        using var drafted = await client.PostAsJsonAsync("/api/growth/proposals", new { runId = id, change = "Keep the completed rows visible." });
+        var proposal = await drafted.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(source.GetProperty("attemptId").GetGuid(), proposal.GetProperty("id").GetGuid());
+        var endpoint = $"/api/growth/proposals/{proposal.GetProperty("id").GetGuid()}/decision";
+        using var accepted = await client.PostAsJsonAsync(endpoint, new { accepted = true });
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+        using var conflict = await client.PostAsJsonAsync(endpoint, new { accepted = false });
+        Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("flow")]
+    [InlineData("team")]
+    [InlineData("pool")]
+    [InlineData("office")]
+    [InlineData("growth")]
+    public async Task DisabledWorkbenchViewsReturnNotFound(string route)
+    {
+        using var factory = Start();
+        using var client = factory.CreateClient();
+        using var response = await client.GetAsync("/api/" + route);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(data))

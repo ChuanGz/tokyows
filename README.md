@@ -11,5 +11,8 @@ See the [license](LICENSE) for the applicable terms.
 The [Agent Workflow Playground](docs/workflow-playground.md) replays analysis,
 plan review, implementation, verification, and feedback for synthetic work items. Start the API and frontend using [How to run](docs/project.md#how-to-run).
 
+The [workbench](docs/workbench.md) brings together Home, Flow, Team, Pool,
+Office 3D, and Growth around durable [run history](docs/run-history.md).
+
 See [project tables](docs/project.md), [security reporting](SECURITY.md), and
 [maintainer setup](docs/maintainers.md).
