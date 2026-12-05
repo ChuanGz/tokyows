@@ -3,7 +3,8 @@ using System.Text.Json.Serialization;
 using TokyoWS.Api;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddMemoryCache(options => options.SizeLimit = 128);
+builder.Services.AddSingleton<DataFiles>();
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(WorkflowSamples.Load());
 builder.Services.AddSingleton<WorkflowRuns>();
 builder.Services.ConfigureHttpJsonOptions(options =>
@@ -14,7 +15,14 @@ app.Use(async (context, next) =>
 {
     context.Response.Headers.CacheControl = "no-store";
     context.Response.Headers.XContentTypeOptions = "nosniff";
-    await next(context);
+    try
+    {
+        await next(context);
+    }
+    catch (StorageUnavailableException)
+    {
+        await Results.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "Stored work is temporarily unavailable. Try again.").ExecuteAsync(context);
+    }
 });
 
 app.MapGet("/health", () => Results.Ok(new { status = "ready" }));

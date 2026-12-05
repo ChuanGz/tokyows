@@ -22,11 +22,29 @@ export interface WorkflowRun {
   report: Report;
 }
 
+export interface Flags {
+  workflowPlayground: boolean;
+  runHistory: boolean;
+}
+
+export interface RunEvent {
+  sequence: number;
+  label: string;
+  detail: string;
+  attemptId: string | null;
+}
+
+export interface HistoryRun extends WorkflowRun {
+  project: string;
+  title: string;
+  timeline: RunEvent[];
+}
+
 export class FeatureDisabledError extends Error {}
 
 const runStates = new Set<string>(["awaitingApproval", "passed", "stopped", "rejected"]);
 
-function isObject(value: unknown): value is Record<string, unknown> {
+export function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
@@ -75,19 +93,40 @@ async function readRun(url: string, options: RequestInit): Promise<WorkflowRun> 
   return { id: data.id, report: data.report };
 }
 
-export async function loadSamples(signal: AbortSignal): Promise<Sample[]> {
+export async function loadFlags(signal: AbortSignal): Promise<Flags> {
   const flags = await request("/api/features", { signal });
   if (!isObject(flags) || typeof flags.workflowPlayground !== "boolean") {
     throw new Error("Invalid availability response.");
   }
-  if (!flags.workflowPlayground) {
-    throw new FeatureDisabledError();
-  }
+  return { workflowPlayground: flags.workflowPlayground, runHistory: flags.runHistory === true };
+}
+
+export async function loadSamples(signal: AbortSignal): Promise<Sample[]> {
   const samples = await request("/api/playground/samples", { signal });
   if (!Array.isArray(samples) || !samples.every(isSample)) {
     throw new Error("Invalid work item list.");
   }
   return samples;
+}
+
+function isRunEvent(value: unknown): value is RunEvent {
+  return isObject(value) && typeof value.sequence === "number" &&
+    typeof value.label === "string" && typeof value.detail === "string" &&
+    (value.attemptId === null || typeof value.attemptId === "string");
+}
+
+function isHistoryRun(value: unknown): value is HistoryRun {
+  return isObject(value) && typeof value.id === "string" &&
+    typeof value.project === "string" && typeof value.title === "string" &&
+    isReport(value.report) && Array.isArray(value.timeline) && value.timeline.every(isRunEvent);
+}
+
+export async function loadHistory(signal: AbortSignal): Promise<HistoryRun[]> {
+  const history = await request("/api/history/runs", { signal });
+  if (!Array.isArray(history) || !history.every(isHistoryRun)) {
+    throw new Error("Invalid run history.");
+  }
+  return history;
 }
 
 export function startRun(id: string, signal: AbortSignal): Promise<WorkflowRun> {

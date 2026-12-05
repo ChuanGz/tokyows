@@ -53,3 +53,12 @@ main { padding-bottom: 38px; }
 .project { margin-bottom: 6px; color: #44574f; font-size: .85rem; }
 .request { margin-top: 12px; }
 .actions { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+
+.workspace-nav { display: flex; gap: 8px; flex-wrap: wrap; padding-block: 18px 8px; }
+.nav-item { border: 1px solid #d0dacf; background: transparent; color: inherit; border-radius: 8px; padding: 7px 11px; }
+.nav-item[aria-pressed="true"] { background: #172e29; color: #fffefb; border-color: #172e29; }
+.page-heading { display: flex; gap: 15px; align-items: center; justify-content: space-between; margin-block: 24px; }
+.page-heading h1 { font-size: clamp(1.8rem, 4vw, 2.8rem); }
+.page-heading .outline { margin: 0; }
+.two-panel { display: grid; grid-template-columns: minmax(210px, 1fr) minmax(0, 2fr); gap: 16px; align-items: start; }
+@media (max-width: 660px) { .two-panel { grid-template-columns: minmax(0, 1fr); } }

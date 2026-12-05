@@ -4,15 +4,17 @@ internal sealed record Decision(string? Gate, bool? Approved);
 
 internal static class WorkflowPlayground
 {
-    private const string Flag = "Features:WorkflowPlayground";
-    private const string DisabledType = "urn:tokyows:feature-disabled";
-
     public static void MapWorkflowPlayground(this WebApplication app)
     {
-        app.MapGet("/api/features", () => new { workflowPlayground = Enabled(app.Configuration) });
-        var playground = app.MapGroup("/api/playground");
-        playground.AddEndpointFilter(async (context, next) =>
-            Enabled(app.Configuration) ? await next(context) : Disabled());
+        app.MapGet("/api/features", () => new
+        {
+            workflowPlayground = WorkbenchFeatures.Enabled(app.Configuration, "WorkflowPlayground"),
+            runHistory = WorkbenchFeatures.Enabled(app.Configuration, "RunHistory"),
+        });
+        var playground = app.Feature("/api/playground", "WorkflowPlayground");
+        var history = app.Feature("/api/history", "RunHistory");
+        history.MapGet("/runs", (WorkflowRuns runs) => Results.Ok(runs.Recent()));
+        history.MapGet("/runs/{id:guid}", Find);
 
         playground.MapGet("/samples", (WorkflowSamples catalog) =>
             Results.Ok(catalog.All.Select(sample => new { sample.Id, sample.Project, sample.Title, sample.Request })));
@@ -20,14 +22,6 @@ internal static class WorkflowPlayground
         playground.MapGet("/runs/{id:guid}", Find);
         playground.MapPost("/runs/{id:guid}/decision", Decide);
     }
-
-    private static bool Enabled(IConfiguration configuration) =>
-        bool.TryParse(configuration[Flag], out var enabled) && enabled;
-
-    private static IResult Disabled() => Results.Problem(
-        statusCode: StatusCodes.Status404NotFound,
-        type: DisabledType,
-        title: "The workflow playground is disabled.");
 
     private static IResult Start(string id, WorkflowSamples catalog, WorkflowRuns runs)
     {
@@ -37,10 +31,8 @@ internal static class WorkflowPlayground
             return Results.NotFound();
         }
 
-        var run = runs.Start(sample.BuildFlow());
-        return run is null
-            ? Results.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "The playground is busy. Try again.")
-            : Results.Created($"/api/playground/runs/{run.Id}", run);
+        var run = runs.Start(sample);
+        return Results.Created($"/api/playground/runs/{run.Id}", run);
     }
 
     private static IResult Find(Guid id, WorkflowRuns runs)

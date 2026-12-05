@@ -1,67 +1,86 @@
-using Microsoft.Extensions.Caching.Memory;
 using TokyoWS.Core;
 
 namespace TokyoWS.Api;
 
-internal sealed record RunView(Guid Id, RunReport Report);
+internal sealed record RunEvent(int Sequence, DateTimeOffset At, string Kind, string Label, string Detail, Guid? AttemptId = null);
 
-internal sealed class WorkflowRuns(IMemoryCache cache)
+internal sealed record RunView(Guid Id, string Project, string Title, DateTimeOffset UpdatedAt, RunReport Report, IReadOnlyList<RunEvent> Timeline);
+
+internal sealed record RunRecord(Guid Id, Sample Sample, DateTimeOffset UpdatedAt, RunReport Report, Dictionary<string, bool> Decisions, RunEvent[] Timeline)
 {
-    public RunView? Start(Flow flow)
+    public RunView View() => new(Id, Sample.Project, Sample.Title, UpdatedAt, Report, Timeline);
+}
+
+internal sealed class WorkflowRuns(DataFiles files, TimeProvider clock)
+{
+    private const string Area = "runs";
+
+    public RunView Start(Sample sample) => files.Access(() =>
     {
         var id = Guid.NewGuid();
-        var run = flow.Start();
-        var options = new MemoryCacheEntryOptions()
-            .SetSize(1)
-            .SetAbsoluteExpiration(TimeSpan.FromMinutes(30));
-        cache.Set(id, new Entry(run), options);
-        return cache.TryGetValue(id, out _) ? new RunView(id, run.Report) : null;
-    }
+        var at = clock.GetUtcNow();
+        var run = sample.BuildFlow().Start();
+        var events = new List<RunEvent>();
+        Append(events, at, "started", "Run started", sample.Request);
+        AppendStages(events, run.Report, 0, at);
 
-    public RunView? Find(Guid id)
-    {
-        var entry = cache.Get<Entry>(id);
-        if (entry is null)
-        {
-            return null;
-        }
+        var record = new RunRecord(id, sample, at, run.Report, new Dictionary<string, bool>(StringComparer.Ordinal), events.ToArray());
+        files.Save(Area, id.ToString("N"), record);
+        return record.View();
+    });
 
-        lock (entry.Sync)
-        {
-            return new RunView(id, entry.Run.Report);
-        }
-    }
+    public RunView? Find(Guid id) =>
+        files.Access(() => files.Read<RunRecord>(Area, id.ToString("N"))?.View());
 
-    public (RunView? View, bool Conflict) Decide(Guid id, string gate, bool approved)
-    {
-        var entry = cache.Get<Entry>(id);
-        if (entry is null)
-        {
-            return (null, false);
-        }
+    public IReadOnlyList<RunView> Recent(int limit = 50) =>
+        files.Access(() => files.List<RunRecord>(Area, limit).Select(record => record.View()).ToArray());
 
-        lock (entry.Sync)
+    public (RunView? View, bool Conflict) Decide(Guid id, string gate, bool approved) =>
+        files.Access<(RunView?, bool)>(() =>
         {
-            if (entry.Decisions.TryGetValue(gate, out var previous))
+            var key = id.ToString("N");
+            var record = files.Read<RunRecord>(Area, key);
+            if (record is null)
             {
-                return previous == approved ? (new RunView(id, entry.Run.Report), false) : (null, true);
+                return (null, false);
             }
 
-            if (entry.Run.Report.Gate != gate)
+            if (record.Decisions.TryGetValue(gate, out var previous))
+            {
+                return previous == approved ? (record.View(), false) : (null, true);
+            }
+
+            if (record.Report.Gate != gate)
             {
                 return (null, true);
             }
 
-            var report = entry.Run.Decide(approved);
-            entry.Decisions.Add(gate, approved);
-            return (new RunView(id, report), false);
+            var run = record.Sample.BuildFlow().Resume(record.Report);
+            var report = run.Decide(approved);
+            var at = clock.GetUtcNow();
+            var events = new List<RunEvent>(record.Timeline);
+            Append(events, at, "decision", approved ? "Plan approved" : "Plan rejected", gate);
+            AppendStages(events, report, record.Report.Steps.Count, at);
+            record.Decisions.Add(gate, approved);
+
+            var updated = record with { UpdatedAt = at, Report = report, Timeline = events.ToArray() };
+            files.Save(Area, key, updated);
+            return (updated.View(), false);
+        });
+
+    private static void AppendStages(List<RunEvent> events, RunReport report, int from, DateTimeOffset at)
+    {
+        foreach (var step in report.Steps.Skip(from))
+        {
+            Append(events, at, step.Result.Passed ? "stage" : "failed", step.Label, step.Result.Detail, Guid.NewGuid());
+        }
+
+        if (report.Gate is { } gate)
+        {
+            Append(events, at, "gate", "Waiting for approval", gate);
         }
     }
 
-    private sealed class Entry(FlowRun run)
-    {
-        public Lock Sync { get; } = new();
-        public FlowRun Run { get; } = run;
-        public Dictionary<string, bool> Decisions { get; } = new(StringComparer.Ordinal);
-    }
+    private static void Append(List<RunEvent> events, DateTimeOffset at, string kind, string label, string detail, Guid? attemptId = null) =>
+        events.Add(new RunEvent(events.Count + 1, at, kind, label, detail, attemptId));
 }

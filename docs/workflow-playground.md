@@ -29,8 +29,7 @@ The server reads `Features__WorkflowPlayground`, with missing or invalid values
 treated as off. An already-open page reacts to the server’s current decision on
 its next request.
 
-Runs are kept in memory for up to 30 minutes per process and may expire sooner
-when the local cache fills. The server records a decision against the pending gate. A matching retry
+Runs and gate decisions live in the [private data directory](run-history.md).
+The server records a decision against the pending gate. A matching retry
 returns the current report. A conflicting decision or an unknown gate returns
-a conflict. Turn the flag off to disable the playground.
-Reverting this change requires no data migration.
+a conflict. Turn the feature flag off to hide the playground.

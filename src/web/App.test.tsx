@@ -135,6 +135,18 @@ describe("Agent Workflow Playground", () => {
     expect(await screen.findByRole("button", { name: "Start workflow" })).toBeDefined();
   });
 
+  it("opens stored run evidence from the history panel", async () => {
+    mockResponses(Response.json({ workflowPlayground: false, runHistory: true }), Response.json([{
+      id: "run-1", project: "Sample project", title: "Earlier work",
+      report: { state: "passed", gate: null, steps: [plan] },
+      timeline: [{ sequence: 1, label: "Plan", detail: "Recorded plan.", attemptId: "attempt-1" }],
+    }]));
+    render(<App />);
+
+    expect(await screen.findByText("Recorded plan.")).toBeDefined();
+    expect(screen.getByText("Attempt attempt-1")).toBeDefined();
+  });
+
   it("keeps a decision available after an unexpected API failure", async () => {
     mockResponses(flags(true), Response.json([sample]), report("awaitingApproval"), new Response(null, { status: 503 }));
     render(<App />);

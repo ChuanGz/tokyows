@@ -64,6 +64,26 @@ public sealed class Flow
 
     public RunReport Run() => Start().Report;
 
+    public FlowRun Resume(RunReport report)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+        if (report.State != RunState.AwaitingApproval || report.Steps.Count == 0 || report.Steps.Count > steps.Length)
+        {
+            throw new ArgumentException("Expected a paused run.", nameof(report));
+        }
+
+        var last = steps[report.Steps.Count - 1];
+        var prefix = steps.Take(report.Steps.Count).Select(step => step.Key);
+        if (!last.ApprovalAfter || last.Key != report.Gate ||
+            !prefix.SequenceEqual(report.Steps.Select(step => step.Key), StringComparer.Ordinal) ||
+            report.Steps.Any(step => !step.Result.Passed))
+        {
+            throw new ArgumentException("The run does not match this flow.", nameof(report));
+        }
+
+        return new FlowRun(steps, report);
+    }
+
     private static void RequireImplementationGate(IEnumerable<FlowStep> steps)
     {
         var gated = false;
@@ -83,10 +103,10 @@ public sealed class FlowRun
 {
     private readonly FlowStep[] steps;
 
-    internal FlowRun(FlowStep[] steps)
+    internal FlowRun(FlowStep[] steps, RunReport? report = null)
     {
         this.steps = steps;
-        Report = Continue([]);
+        Report = report ?? Continue([]);
     }
 
     public RunReport Report { get; private set; }

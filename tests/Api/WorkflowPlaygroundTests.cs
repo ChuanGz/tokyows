@@ -2,15 +2,14 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
-using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace TokyoWS.Tests;
 
-public sealed class WorkflowPlaygroundTests
+public sealed class WorkflowPlaygroundTests : IDisposable
 {
     private const string Samples = "/api/playground/samples";
+    private readonly string directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
 
     [Theory]
     [InlineData(null)]
@@ -100,23 +99,75 @@ public sealed class WorkflowPlaygroundTests
     }
 
     [Fact]
-    public async Task FullCacheReturnsUnavailableInsteadOfAnUnusableRun()
+    public async Task AnUnavailableStoreReturnsARecoverableError()
     {
-        using var configured = Start("true");
-        using var factory = configured.WithWebHostBuilder(builder =>
-            builder.ConfigureTestServices(services => services.AddMemoryCache(options => options.SizeLimit = 0)));
+        await File.WriteAllTextAsync(directory, "fixture");
+        using var factory = Start("true");
         using var client = factory.CreateClient();
         using var response = await client.PostAsync($"{Samples}/status-label/runs", content: null);
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         Assert.Null(response.Headers.Location);
+        Assert.DoesNotContain(directory, await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task PendingRunResumesAfterRestartWithItsEarlierEvidence()
+    {
+        string location;
+        Guid attempt;
+        using (var first = Start("true", history: true))
+        using (var client = first.CreateClient())
+        {
+            using var started = await client.PostAsync($"{Samples}/status-label/runs", content: null);
+            location = started.Headers.Location!.ToString();
+            var run = await started.Content.ReadFromJsonAsync<JsonElement>();
+            var timeline = run.GetProperty("timeline");
+            attempt = timeline[1].GetProperty("attemptId").GetGuid();
+        }
+
+        using var restarted = Start("true", history: true);
+        using var resumed = restarted.CreateClient();
+        var previous = await resumed.GetFromJsonAsync<JsonElement>("/api/history/runs");
+        Assert.Single(previous.EnumerateArray());
+        using var decision = await resumed.PostAsJsonAsync(location + "/decision", new { gate = "plan", approved = true });
+        decision.EnsureSuccessStatusCode();
+        var updated = await decision.Content.ReadFromJsonAsync<JsonElement>();
+        var events = updated.GetProperty("timeline");
+        Assert.Equal(attempt, events[1].GetProperty("attemptId").GetGuid());
+        Assert.Equal("Plan approved", events[4].GetProperty("label").GetString());
+        Assert.Equal(events.GetArrayLength(), events.EnumerateArray().Select(item => item.GetProperty("sequence").GetInt32()).Distinct().Count());
+        Assert.Equal("passed", GetReport(updated).GetProperty("state").GetString());
+    }
+
+    [Fact]
+    public async Task DirectHistoryRequestsRespectTheirOwnToggle()
+    {
+        using var factory = Start("true");
+        using var client = factory.CreateClient();
+        using var response = await client.GetAsync("/api/history/runs");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    public void Dispose()
+    {
+        if (Directory.Exists(directory))
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+
+        File.Delete(directory);
     }
 
     private static JsonElement GetReport(JsonElement run) => run.GetProperty("report");
 
-    private static WebApplicationFactory<Program> Start(string? value)
+    private WebApplicationFactory<Program> Start(string? value, bool history = false)
     {
         var factory = new WebApplicationFactory<Program>();
-        return factory.WithWebHostBuilder(builder => builder.UseSetting("Features:WorkflowPlayground", value));
+        return factory.WithWebHostBuilder(builder => builder
+            .UseSetting("Features:WorkflowPlayground", value)
+            .UseSetting("Features:RunHistory", history ? "true" : "false")
+            .UseSetting("Data:Directory", directory));
     }
 }
