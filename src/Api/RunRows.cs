@@ -33,7 +33,7 @@ internal static class RunRows
 
     private sealed record RunRow(Sample Sample, bool Feedback, RunReport Report, DateTimeOffset UpdatedAt);
 
-    public static void Insert(StoreSession session, RunRecord record)
+    public static void Insert(StoreSession session, ReplayRunRecord record)
     {
         session.Execute("""
             INSERT INTO runs (id, sample, feedback, state, gate, report, updated_at)
@@ -42,7 +42,7 @@ internal static class RunRows
         AddEvents(session, record, 0);
     }
 
-    public static void Decide(StoreSession session, RunRecord record, int knownEvents, string gate, bool approved)
+    public static void Decide(StoreSession session, ReplayRunRecord record, int knownEvents, string gate, bool approved)
     {
         session.Execute("""
             UPDATE runs SET state = $state, gate = $gate, report = $report, updated_at = $updated
@@ -55,7 +55,7 @@ internal static class RunRows
         AddEvents(session, record, knownEvents);
     }
 
-    public static RunRecord? Load(StoreSession session, Guid id)
+    public static ReplayRunRecord? Load(StoreSession session, Guid id)
     {
         var key = ("$id", (object?)StoreSession.Key(id));
         var run = session.Find("SELECT sample, feedback, report, updated_at FROM runs WHERE id = $id", row => new RunRow(
@@ -71,7 +71,7 @@ internal static class RunRows
         var timeline = session.Query("""
             SELECT sequence, at, kind, label, detail, attempt_id FROM run_events
             WHERE run_id = $id ORDER BY sequence
-            """, row => new RunEvent(
+            """, row => new ReplayRunEvent(
             row.GetInt32(0),
             row.GetDateTimeOffset(1),
             row.GetString(2),
@@ -82,16 +82,16 @@ internal static class RunRows
             row => (Gate: row.GetString(0), Approved: row.GetBoolean(1)), key)
             .ToDictionary(item => item.Gate, item => item.Approved, StringComparer.Ordinal);
 
-        return new RunRecord(id, run.Sample, run.UpdatedAt, run.Report, decisions, timeline.ToArray(), run.Feedback);
+        return new ReplayRunRecord(id, run.Sample, run.UpdatedAt, run.Report, decisions, timeline.ToArray(), run.Feedback);
     }
 
-    public static IReadOnlyList<RunRecord> Recent(StoreSession session, int limit) =>
+    public static IReadOnlyList<ReplayRunRecord> Recent(StoreSession session, int limit) =>
         session.Query("SELECT id FROM runs ORDER BY updated_at DESC, id LIMIT $limit",
             row => Guid.Parse(row.GetString(0)), ("$limit", limit))
         .Select(id => Load(session, id) ?? throw new StorageUnavailableException())
         .ToArray();
 
-    private static (string Name, object? Value)[] Columns(RunRecord record) =>
+    private static (string Name, object? Value)[] Columns(ReplayRunRecord record) =>
     [
         ("$id", StoreSession.Key(record.Id)),
         ("$sample", StoreSession.ToJson(record.Sample)),
@@ -102,7 +102,7 @@ internal static class RunRows
         ("$updated", record.UpdatedAt),
     ];
 
-    private static void AddEvents(StoreSession session, RunRecord record, int from)
+    private static void AddEvents(StoreSession session, ReplayRunRecord record, int from)
     {
         foreach (var item in record.Timeline.Skip(from))
         {

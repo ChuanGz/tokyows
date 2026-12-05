@@ -10,7 +10,7 @@ internal sealed class WorkbenchStore(IConfiguration configuration)
 {
     private static readonly string[] Migrations =
     [
-        string.Join('\n', RunRows.Schema, TeamRoster.Schema, PoolCatalog.Schema, FlowVersion.Schema, GrowthBoard.Schema),
+        RunRows.Schema,
     ];
 
     private readonly string root = configuration["Data:Directory"]
@@ -43,7 +43,7 @@ internal sealed class WorkbenchStore(IConfiguration configuration)
         Directory.CreateDirectory(root);
         var connection = new SqliteConnection(new SqliteConnectionStringBuilder
         {
-            DataSource = Path.Combine(root, "tokyows.db"),
+            DataSource = Path.Combine(root, "playground.db"),
             ForeignKeys = true,
             Pooling = false,
         }.ToString());

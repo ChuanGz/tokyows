@@ -1,6 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <ItemGroup>
+    <InternalsVisibleTo Include="TokyoWS.Engine.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../Core/TokyoWS.Core.csproj" />
+    <ProjectReference Include="../Engine/TokyoWS.Engine.csproj" />
+    <ProjectReference Include="../Runtime/TokyoWS.Runtime.csproj" />
+    <ProjectReference Include="../Connectors/TokyoWS.Connectors.csproj" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
     <EmbeddedResource Include="../../samples/*.json" LogicalName="WorkflowSamples.%(Filename)%(Extension)" />
   </ItemGroup>

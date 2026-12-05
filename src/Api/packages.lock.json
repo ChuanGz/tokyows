@@ -48,7 +48,34 @@
           "SQLitePCLRaw.core": "2.1.13"
         }
       },
+      "tokyows.connectors": {
+        "type": "Project",
+        "dependencies": {
+          "TokyoWS.Connectors.Contract": "[1.0.0, )"
+        }
+      },
+      "tokyows.connectors.contract": {
+        "type": "Project"
+      },
       "tokyows.core": {
+        "type": "Project"
+      },
+      "tokyows.engine": {
+        "type": "Project",
+        "dependencies": {
+          "Microsoft.Data.Sqlite": "[10.0.15, )",
+          "TokyoWS.Connectors.Contract": "[1.0.0, )",
+          "TokyoWS.Runtime.Contract": "[1.0.0, )"
+        }
+      },
+      "tokyows.runtime": {
+        "type": "Project",
+        "dependencies": {
+          "TokyoWS.Connectors.Contract": "[1.0.0, )",
+          "TokyoWS.Runtime.Contract": "[1.0.0, )"
+        }
+      },
+      "tokyows.runtime.contract": {
         "type": "Project"
       }
     }

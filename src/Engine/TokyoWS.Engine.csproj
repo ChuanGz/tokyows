@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>TokyoWS.Engine</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="TokyoWS.Engine.Tests" />
+    <InternalsVisibleTo Include="TokyoWS.Api" />
+  </ItemGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../RuntimeContract/TokyoWS.Runtime.Contract.csproj" />
+    <ProjectReference Include="../ConnectorsContract/TokyoWS.Connectors.Contract.csproj" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
+  </ItemGroup>
+</Project>

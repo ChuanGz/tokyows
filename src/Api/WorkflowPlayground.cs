@@ -1,9 +1,17 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
 namespace TokyoWS.Api;
 
 internal sealed record Decision(string? Gate, bool? Approved);
 
 internal static class WorkflowPlayground
 {
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
+    };
+
     public static void MapWorkflowPlayground(this WebApplication app)
     {
         app.MapGet("/api/features", () => new
@@ -16,10 +24,16 @@ internal static class WorkflowPlayground
             office = WorkbenchFeatures.Enabled(app.Configuration, "Office"),
             pool = WorkbenchFeatures.Enabled(app.Configuration, "Pool"),
             team = WorkbenchFeatures.Enabled(app.Configuration, "Team"),
+            runs = WorkbenchFeatures.Enabled(app.Configuration, "Runs"),
+            knowledge = WorkbenchFeatures.Enabled(app.Configuration, "Knowledge"),
+            skills = WorkbenchFeatures.Enabled(app.Configuration, "Skills"),
+            work = WorkbenchFeatures.Enabled(app.Configuration, "Work"),
+            connect = WorkbenchFeatures.Enabled(app.Configuration, "Connect"),
+            settings = WorkbenchFeatures.Enabled(app.Configuration, "Settings"),
         });
         var playground = app.Feature("/api/playground", "WorkflowPlayground");
         var history = app.Feature("/api/history", "RunHistory");
-        history.MapGet("/runs", (WorkflowRuns runs) => Results.Ok(runs.Recent()));
+        history.MapGet("/runs", (WorkflowRuns runs) => Results.Json(runs.Recent(), Json));
         history.MapGet("/runs/{id:guid}", Find);
 
         playground.MapGet("/samples", (WorkflowSamples catalog) =>
@@ -29,7 +43,7 @@ internal static class WorkflowPlayground
         playground.MapPost("/runs/{id:guid}/decision", Decide);
     }
 
-    private static IResult Start(string id, WorkflowSamples catalog, WorkflowRuns runs)
+    private static IResult Start(string id, WorkflowSamples catalog, WorkflowRuns runs, HttpContext context)
     {
         var sample = catalog.Find(id);
         if (sample is null)
@@ -38,15 +52,14 @@ internal static class WorkflowPlayground
         }
 
         var run = runs.Start(sample);
-        return run is null
-            ? Results.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "No replay route is available.")
-            : Results.Created($"/api/playground/runs/{run.Id}", run);
+        context.Response.Headers.Location = $"/api/playground/runs/{run.Id}";
+        return Results.Json(run, Json, statusCode: StatusCodes.Status201Created);
     }
 
     private static IResult Find(Guid id, WorkflowRuns runs)
     {
         var run = runs.Find(id);
-        return run is null ? Results.NotFound() : Results.Ok(run);
+        return run is null ? Results.NotFound() : Results.Json(run, Json);
     }
 
     private static IResult Decide(Guid id, Decision decision, WorkflowRuns runs)
@@ -62,6 +75,6 @@ internal static class WorkflowPlayground
             return Results.Conflict();
         }
 
-        return view is null ? Results.NotFound() : Results.Ok(view);
+        return view is null ? Results.NotFound() : Results.Json(view, Json);
     }
 }
