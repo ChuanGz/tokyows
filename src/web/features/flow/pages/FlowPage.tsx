@@ -5,6 +5,7 @@ import { usePolling } from "../../../engine-client/usePolling";
 import { Button, Notice, Section, Tag } from "../../../ui/controls";
 import type { Tone } from "../../../ui/controls";
 import { humanize, timeAgo } from "../../../ui/format";
+import { FlowDiagram } from "../components/FlowDiagram";
 import { StageCard } from "../components/StageCard";
 import { StageEditor } from "../components/StageEditor";
 import { addStage, moveStage, removeStage, renumber, sameFlow } from "../state/flowDraft";
@@ -91,7 +92,8 @@ function FlowEditor({ view, active, team, onSaved }: { view: FlowView; active: F
       />
       {result && <ResultNotice result={result} />}
       <ProblemList problems={draft ? preview : view.problems} editing={draft !== undefined} />
-      {draft && preview.length === 0 && dirty && <Notice tone="good">The draft is valid and can be activated.</Notice>}
+      <DraftValid show={dirty && preview.length === 0} />
+      <FlowDiagram stages={(draft ?? active).stages} ownerOf={ownerOf} />
       {draft ? <DraftStages draft={draft} roles={roles} ownerOf={ownerOf} onDraft={setDraft} /> : <ActiveStages active={active} ownerOf={ownerOf} />}
       <LimitsSection active={active} draft={draft} onDraft={setDraft} />
       <RevisionsSection view={view} active={active} busy={busy} onRollback={(revision) => { void onRollback(revision); }} />
@@ -168,6 +170,10 @@ function ProblemList({ problems, editing }: { problems: Problem[]; editing: bool
       ))}
     </>
   );
+}
+
+function DraftValid({ show }: { show: boolean }) {
+  return show ? <Notice tone="good">The draft is valid and can be activated.</Notice> : null;
 }
 
 function DoneCard() {

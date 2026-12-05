@@ -1,0 +1,84 @@
+.flow-diagram { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 0.85rem 1rem 0.75rem; margin-block: 1rem; }
+.fd-canvas { overflow-x: auto; padding-block: 0.25rem; contain: inline-size; }
+.fd-canvas svg { display: block; width: 100%; height: auto; margin-inline: auto; overflow: visible; }
+
+/* Toolbar: legend on the left, rework toggle on the right */
+.fd-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1.5rem; margin-bottom: 0.5rem; }
+.fd-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 0.35rem 1.25rem; margin: 0; padding: 0; font-size: 0.8rem; color: var(--text-secondary); }
+.fd-legend li { display: flex; align-items: center; gap: 0.45rem; }
+.fd-key { display: inline-block; flex: none; }
+.fd-key-stage { width: 1rem; height: 0.7rem; border-radius: 3px; border: 1px solid var(--border-strong); background: var(--surface-2); }
+.fd-key-gate { width: 0.6rem; height: 0.6rem; margin-inline: 0.1rem; background: var(--status-warning); transform: rotate(45deg); border-radius: 1px; }
+.fd-key-back { width: 1.4rem; height: 0; border-top: 1.5px dashed var(--status-serious); }
+.button.fd-toggle { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.75rem; font-size: 0.8rem; }
+.button.fd-toggle[aria-pressed="true"] { border-color: var(--status-serious); background: var(--surface-2); }
+
+/* Primary track */
+.fd-arrow { stroke: var(--text-secondary); stroke-width: 1.5; }
+.fd-head { fill: none; stroke: var(--text-secondary); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Stage cards. Heights are computed in flowDiagram.ts from these line metrics. */
+.fd-stage {
+  font: inherit;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 10px 12px;
+  text-align: left;
+  color: var(--text-primary);
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: border-color 0.15s, opacity 0.15s, box-shadow 0.15s;
+}
+.fd-stage:hover, .fd-stage.is-focus { border-color: var(--accent); }
+.fd-stage[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.fd-stage.is-related { border-color: var(--status-serious); border-style: dashed; }
+.fd-stage.is-dim { opacity: 0.45; }
+.fd-stage:focus-visible { outline: 2px solid var(--focus); outline-offset: -5px; }
+.fd-stage-head { display: flex; align-items: center; gap: 8px; height: 22px; }
+.fd-num {
+  flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+  font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums;
+  color: var(--text-secondary); background: var(--surface-1); border: 1px solid var(--border-strong);
+}
+.fd-stage.is-focus .fd-num, .fd-stage[aria-pressed="true"] .fd-num { color: var(--accent-text); background: var(--accent); border-color: var(--accent); }
+.fd-name { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; line-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fd-sends { flex: none; font-size: 11px; font-weight: 600; line-height: 22px; color: var(--text-secondary); }
+.fd-stage.is-focus .fd-sends { color: var(--status-serious); }
+.fd-owners { display: flex; flex-direction: column; min-width: 0; margin-top: 6px; }
+.fd-owner { display: flex; flex-direction: column; min-width: 0; }
+.fd-area { font-size: 10px; font-weight: 600; line-height: 14px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-secondary); opacity: 0.8; }
+.fd-agent { font-size: 12px; line-height: 18px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fd-none { font-style: italic; }
+
+/* Operator approval gates sit on the connector they hold */
+.fd-gate, .fd-done { transition: opacity 0.15s; }
+.fd-gate.is-dim, .fd-done.is-dim { opacity: 0.45; }
+.fd-gate-shape { fill: var(--status-warning); stroke: var(--surface-1); stroke-width: 2; stroke-linejoin: round; }
+.fd-gate-check { fill: none; stroke: #191919; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.fd-gate-label {
+  font-size: 11px; font-weight: 600; line-height: 14px; text-align: center; color: var(--text-primary);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+}
+
+/* Done */
+.fd-done-shape { fill: var(--surface-2); stroke: var(--status-good); stroke-width: 1.5; }
+.fd-done-check { fill: none; stroke: var(--status-good); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.fd-done-text { fill: var(--text-primary); font-size: 13px; font-weight: 700; }
+
+/* Rework paths: shown on demand */
+.fd-rework { fill: none; stroke: var(--status-serious); stroke-width: 1.5; stroke-dasharray: 5 4; stroke-linejoin: round; animation: fd-reveal 0.18s ease-out; transition: opacity 0.15s; }
+.fd-rework.is-muted { opacity: 0.18; }
+.fd-head-back { fill: var(--status-serious); }
+@keyframes fd-reveal { from { opacity: 0; } }
+
+.fd-caption { margin: 0.35rem 0 0; min-height: 1.4em; font-size: 0.85rem; color: var(--text-secondary); }
+.fd-caption strong { color: var(--text-primary); font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fd-stage, .fd-gate, .fd-done, .fd-rework { transition: none; animation: none; }
+}
