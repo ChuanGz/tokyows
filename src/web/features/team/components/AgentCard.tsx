@@ -102,11 +102,9 @@ function SkillsField({ agent, library, set }: { agent: AgentProfile; library?: s
           onBlur={() => { setText(agent.skills.join(", ")); }}
         />
       </label>
-      {core.length > 0 && (
-        <p className="muted small" aria-label={`Mandatory core of ${agent.id}`}>
-          Mandatory core, always active: {core.map((skill) => `${skill.id} (${skill.version})`).join(", ")}. Custom skills below are added to it.
-        </p>
-      )}
+      <p className="muted small" aria-label={`Mandatory core of ${agent.id}`}>
+        Mandatory core, always active: {core.map((skill) => `${skill.id} (${skill.version})`).join(", ")}. Custom skills are added to it.
+      </p>
       {unknown.length > 0 && (
         <p className="small" role="alert">
           Not in the Skills library: {unknown.join(", ")}. Put each file in the skills directory or create it on the Skills screen.
