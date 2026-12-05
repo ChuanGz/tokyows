@@ -4,7 +4,8 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     coverage: {
-      include: ["App.tsx", "api.ts"],
+      include: ["*.tsx", "*.ts"],
+      exclude: ["*.test.ts", "*.test.tsx", "*.config.ts", "main.tsx"],
     },
   },
 });

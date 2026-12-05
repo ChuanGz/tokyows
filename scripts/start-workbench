@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+export Data__Directory="${Data__Directory:-$PWD/data}"
+export Features__WorkflowPlayground="${Features__WorkflowPlayground:-true}"
+export Features__RunHistory="${Features__RunHistory:-true}"
+export Features__Home="${Features__Home:-true}"
+export Features__Flow="${Features__Flow:-true}"
+export Features__Team="${Features__Team:-true}"
+export Features__Pool="${Features__Pool:-true}"
+export Features__Office="${Features__Office:-true}"
+export Features__Growth="${Features__Growth:-true}"
+exec dotnet run --project src/Api --no-launch-profile --urls http://127.0.0.1:5080 "$@"

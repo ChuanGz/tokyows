@@ -53,3 +53,25 @@ main { padding-bottom: 38px; }
 .project { margin-bottom: 6px; color: #44574f; font-size: .85rem; }
 .request { margin-top: 12px; }
 .actions { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+
+.workspace-nav { display: flex; gap: 8px; flex-wrap: wrap; padding-block: 18px 8px; }
+.nav-item { border: 1px solid #d0dacf; background: transparent; color: inherit; border-radius: 8px; padding: 7px 11px; }
+.nav-item[aria-pressed="true"] { background: #172e29; color: #fffefb; border-color: #172e29; }
+.page-heading { display: flex; gap: 15px; align-items: center; justify-content: space-between; margin-block: 24px; }
+.page-heading h1 { font-size: clamp(1.8rem, 4vw, 2.8rem); }
+.page-heading .outline { margin: 0; }
+.two-panel { display: grid; grid-template-columns: minmax(210px, 1fr) minmax(0, 2fr); gap: 16px; align-items: start; }
+@media (max-width: 660px) { .two-panel { grid-template-columns: minmax(0, 1fr); } }
+
+.metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-block: 0 16px; }
+.metric-grid dt { color: #44574f; }
+.metric-grid dd { margin: 5px 0 0; font-size: 2rem; font-weight: 700; }
+.text-button { justify-self: start; border: 0; background: none; padding: 0; color: #1e523b; text-decoration: underline; }
+
+.office-floor h2 { margin-bottom: 14px; }
+.office-canvas { display: block; width: 100%; height: auto; border-radius: 12px; }
+.office-canvas[hidden] { display: none; }
+
+.proposal-form { display: grid; gap: 9px; margin-top: 15px; }
+.proposal-form select, .proposal-form textarea { font: inherit; padding: 7px; color: inherit; border: 1px solid #63816b; border-radius: 6px; background: transparent; }
+.proposal-form .primary { justify-self: start; }

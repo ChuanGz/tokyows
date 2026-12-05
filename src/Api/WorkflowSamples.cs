@@ -16,13 +16,17 @@ internal sealed record Sample(
     Verification Verification,
     string Feedback)
 {
-    public Flow BuildFlow() => new([
+    public Flow BuildFlow(bool feedback = true)
+    {
+        FlowStep[] steps = [
         new FlowStep("analysis", "Analysis", StepKind.Analysis, () => new StepResult(true, Analysis)),
         new FlowStep("plan", "Plan", StepKind.Plan, () => new StepResult(true, Plan), ApprovalAfter: true),
         new FlowStep("implementation", "Implementation", StepKind.Implementation, () => new StepResult(true, Implementation)),
         new FlowStep("verification", "Verification", StepKind.Verification, () => new StepResult(Verification.Passed, Verification.Evidence)),
         new FlowStep("feedback", "Feedback", StepKind.Feedback, () => new StepResult(true, Feedback)),
-    ]);
+        ];
+        return new Flow(feedback ? steps : steps[..^1]);
+    }
 }
 
 internal sealed class WorkflowSamples

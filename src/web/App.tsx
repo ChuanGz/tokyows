@@ -1,57 +1,96 @@
 import { useEffect, useRef, useState } from "react";
-import { decideRun, FeatureDisabledError, loadSamples, startRun } from "./api";
-import type { Report, RunState, Sample, WorkflowRun } from "./api";
+import { decideRun, FeatureDisabledError, loadFlags, loadSamples, startRun } from "./api";
+import type { Flags, Report, Sample, WorkflowRun } from "./api";
+import { TeamPage } from "./TeamPage";
+import { PoolPage } from "./PoolPage";
+import { OfficePage } from "./OfficePage";
+import { GrowthPage } from "./GrowthPage";
+import { FlowPage } from "./FlowPage";
+import { HomePage } from "./HomePage";
+import { HistoryPage, workflowState } from "./history";
+import { useResource } from "./resource";
 
-type Catalog = { kind: "loading" | "disabled" | "error" } | { kind: "ready"; samples: Sample[] };
-
-const resultLabels: Record<RunState, string> = {
-  awaitingApproval: "Waiting for plan approval",
-  passed: "Workflow complete",
-  stopped: "Workflow stopped",
-  rejected: "Plan rejected",
-};
+const pages = [
+  { key: "home", label: "Home" },
+  { key: "workflowPlayground", label: "Playground" },
+  { key: "runHistory", label: "Run history" },
+  { key: "flow", label: "Flow" },
+  { key: "team", label: "Team" },
+  { key: "pool", label: "Pool" },
+  { key: "office", label: "Office 3D" },
+  { key: "growth", label: "Growth" },
+] as const;
 
 export function App() {
-  const [catalog, setCatalog] = useState<Catalog>({ kind: "loading" });
-  const [revision, refresh] = useState(0);
-
-  useEffect(() => {
-    const request = new AbortController();
-    void loadSamples(request.signal).then(
-      (samples) => {
-        if (!request.signal.aborted) setCatalog({ kind: "ready", samples });
-      },
-      (error: unknown) => {
-        if (request.signal.aborted) return;
-        setCatalog({ kind: error instanceof FeatureDisabledError ? "disabled" : "error" });
-      },
-    );
-    return () => { request.abort(); };
-  }, [revision]);
-
-  function checkAgain() {
-    setCatalog({ kind: "loading" });
-    refresh((value) => value + 1);
-  }
-
+  const { state, refresh } = useResource(loadFlags);
   return (
     <>
       <header className="masthead">
         <div className="frame"><Brand /> <span>TokyoWS</span></div>
       </header>
       <main className="frame">
-        <section className="intro" aria-labelledby="title">
-          <h1 id="title">Agent Workflow Playground</h1>
-          <p>Pick a work item, review the plan, and follow the workflow. The playground replays recorded sample results.</p>
-        </section>
-
-        {catalog.kind === "loading" && <p className="panel" role="status">Loading work items…</p>}
-        {catalog.kind === "disabled" && <Status title="Workflow playground is turned off" action={checkAgain} />}
-        {catalog.kind === "error" && <Status title="Couldn’t load work items" action={checkAgain} />}
-        {catalog.kind === "ready" && (
-          <Playground samples={catalog.samples} onDisabled={() => { setCatalog({ kind: "disabled" }); }} />
-        )}
+        {state.kind === "loading" && <p className="panel" role="status">Loading TokyoWS…</p>}
+        {state.kind === "error" && <Status title="Couldn’t load work items" action={refresh} />}
+        {state.kind === "ready" && <Workspace flags={state.value} refresh={refresh} />}
       </main>
+    </>
+  );
+}
+
+function Workspace({ flags, refresh }: { flags: Flags; refresh: () => void }) {
+  const [selected, select] = useState<keyof Flags>("home");
+  const [historyId, openHistory] = useState("");
+
+  function showRun(id: string) {
+    openHistory(id);
+    select("runHistory");
+  }
+  const enabled = pages.filter((page) => flags[page.key]);
+  const active = enabled.find((page) => page.key === selected) ?? enabled[0];
+  if (!active) return <Status title="Workflow playground is turned off" action={refresh} />;
+  const panels = {
+    home: <HomePage onOpenHistory={flags.runHistory ? showRun : undefined} />,
+    runHistory: <HistoryPage initialId={historyId} />,
+    workflowPlayground: <PlaygroundPage />,
+    flow: <FlowPage />,
+    growth: <GrowthPage />,
+    office: <OfficePage />,
+    pool: <PoolPage />,
+    team: <TeamPage />,
+  };
+
+  return (
+    <>
+      <nav className="workspace-nav" aria-label="Workspace">
+        {enabled.map((page) => (
+          <button key={page.key} className="nav-item" type="button" aria-pressed={page.key === active.key}
+            onClick={() => { select(page.key); }}>{page.label}</button>
+        ))}
+      </nav>
+      {panels[active.key]}
+    </>
+  );
+}
+
+function PlaygroundPage() {
+  const [disabled, disable] = useState(false);
+  const { state, refresh } = useResource(loadSamples);
+  function checkAgain() {
+    disable(false);
+    refresh();
+  }
+
+  if (disabled || state.kind === "disabled") return <Status title="Workflow playground is turned off" action={checkAgain} />;
+  if (state.kind === "loading") return <p className="panel" role="status">Loading work items…</p>;
+  if (state.kind === "error") return <Status title="Couldn’t load work items" action={checkAgain} />;
+
+  return (
+    <>
+      <section className="intro" aria-labelledby="title">
+        <h1 id="title">Agent Workflow Playground</h1>
+        <p>Pick a work item, review the plan, and follow the workflow. The playground replays recorded sample results.</p>
+      </section>
+      <Playground samples={state.value} onDisabled={() => { disable(true); }} />
     </>
   );
 }
@@ -161,7 +200,7 @@ function RunResult({ report }: { report: Report }) {
   const outcomeClass = report.state === "passed" ? "outcome passed" : "outcome needs-work";
   return (
     <>
-      <p className={outcomeClass} role="status">{resultLabels[report.state]}</p>
+      <p className={outcomeClass} role="status">{workflowState[report.state]}</p>
       <ol className="checks">
         {report.steps.map((step) => (
           <li key={step.key}>
