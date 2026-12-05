@@ -16,15 +16,15 @@ internal sealed class SkillLibrary(RuntimeOptions options) : ISkillLibrary
     public IReadOnlyList<string> Missing(IEnumerable<string> skillIds) =>
         skillIds.Where(id => !File.Exists(PathFor(id))).ToList();
 
-    public IReadOnlyList<Skill> Resolve(IReadOnlyList<SkillSnapshot>? snapshots, IEnumerable<string> skillIds)
+    public IReadOnlyList<Skill> Resolve(string roleKey, IReadOnlyList<SkillSnapshot>? snapshots, IEnumerable<string> skillIds)
     {
         if (snapshots is null)
         {
-            return Load(skillIds);
+            return EffectiveSkills.For(roleKey, Load(skillIds));
         }
 
         var byId = snapshots.ToDictionary(skill => skill.Id, StringComparer.Ordinal);
-        return skillIds.Where(byId.ContainsKey).Select(id => new Skill(id, byId[id].Instructions)).ToList();
+        return EffectiveSkills.For(roleKey, skillIds.Where(byId.ContainsKey).Select(id => new Skill(id, byId[id].Instructions)).ToList());
     }
 
     private string PathFor(string id)

@@ -22,6 +22,7 @@ function serve(save: Response = Response.json({ succeeded: true, message: "Saved
       calls.push(JSON.parse(init.body as string) as Record<string, unknown>);
       return Promise.resolve(save.clone());
     }
+    if (url === "/api/skills") return Promise.resolve(Response.json(["a", "b", "async-behavior-testing", "state-transition-testing"].map((skillId) => ({ skill: { skillId, version: 1 }, usedBy: [] }))));
     if (url === "/api/pool") return Promise.resolve(withPool ? Response.json(pool) : new Response("", { status: 500, statusText: "Boom" }));
     return Promise.resolve(Response.json(team));
   }));
@@ -34,6 +35,32 @@ afterEach(() => {
 });
 
 describe("TeamPage", () => {
+  it("normalizes pasted skill filenames, flags unknown ones and shows the verifier core", async () => {
+    const calls = serve();
+    vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => {
+      if (init?.method === "PUT") {
+        calls.push(JSON.parse(init.body as string) as Record<string, unknown>);
+        return Promise.resolve(Response.json({ succeeded: true, message: "Saved.", problems: [] }));
+      }
+      if (url === "/api/skills") return Promise.resolve(Response.json(["a", "async-behavior-testing", "state-transition-testing"].map((skillId) => ({ skill: { skillId, version: 1 }, usedBy: [] }))));
+      if (url === "/api/pool") return Promise.resolve(Response.json(pool));
+      return Promise.resolve(Response.json({ ...team, current: { ...team.current, agents: [agent("verifier", { skills: [] })] }, problems: [] }));
+    }));
+    render(<TeamPage />);
+    const field = await screen.findByLabelText("Skills");
+    expect(screen.getByLabelText("Mandatory core of verifier").textContent).toContain("verifier-core (core-1)");
+    fireEvent.change(field, { target: { value: "state-transition-testing.md, async-behavior-testing.md;\nState-Transition-Testing.MD  missing-one.md" } });
+    expect(await screen.findByText(/Not in the Skills library: missing-one\./)).toBeDefined();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save new version" }).disabled).toBe(true);
+    fireEvent.change(field, { target: { value: "state-transition-testing.md, async-behavior-testing.md ; STATE-TRANSITION-TESTING" } });
+    fireEvent.blur(field);
+    expect((field as HTMLInputElement).value).toBe("state-transition-testing, async-behavior-testing");
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save new version" }));
+    await waitFor(() => { expect(calls).toHaveLength(1); });
+    expect((calls[0] as { agents: { skills: string[] }[] }).agents[0]?.skills).toEqual(["state-transition-testing", "async-behavior-testing"]);
+  });
+
   it("shows the saved team, its versions and engine problems", async () => {
     serve();
     render(<TeamPage />);

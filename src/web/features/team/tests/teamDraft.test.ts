@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AgentProfile, PoolProvider } from "../../../engine-client/types";
-import { changedAgents, switchProvider, teamProblems, withTier } from "../state/teamDraft";
+import { changedAgents, coreSkillsFor, parseSkillList, switchProvider, teamProblems, withTier } from "../state/teamDraft";
 
 const claude: PoolProvider = { name: "claude", enabled: true, models: ["claude-sonnet-5-5", "claude-opus-5-5"], efforts: ["low", "medium", "high"] };
 const codex: PoolProvider = { name: "codex", enabled: true, models: ["gpt-6-astra"], efforts: ["medium", "xhigh"] };
@@ -58,5 +58,25 @@ describe("tier policy", () => {
     expect(withTier(ren, "tier", "")).toMatchObject({ tier: null, minTier: null, maxTier: null });
     expect(withTier({ ...ren, tier: null, minTier: null, maxTier: null }, "tier", "T3")).toMatchObject({ tier: "T3", minTier: "T1", maxTier: "T4" });
     expect(teamProblems([{ ...ren, tier: "T1" }], [claude])).toEqual(["Ren · Analyst: the tier T1 must lie within T2–T4."]);
+  });
+});
+
+describe("custom skill assignment", () => {
+  it("normalizes separators, whitespace, the .md suffix and duplicates", () => {
+    expect(parseSkillList("a.md, b;c\nA.MD   d.md")).toEqual(["a", "b", "c", "d"]);
+    expect(parseSkillList("  ,; ")).toEqual([]);
+  });
+
+  it("reports unknown and reserved core skill ids before saving", () => {
+    const verifier = { ...ren, roleKey: "verifier", skills: ["verifier-core", "missing"] };
+    const problems = teamProblems([verifier], [claude], ["verifier-core"]);
+    expect(problems.some((problem) => problem.includes("skill 'missing' is not in the Skills library"))).toBe(true);
+    expect(problems.some((problem) => problem.includes("mandatory core skill"))).toBe(true);
+    expect(teamProblems([{ ...verifier, skills: [] }], [claude], [])).toEqual([]);
+  });
+
+  it("names the core only for the verifier role", () => {
+    expect(coreSkillsFor("verifier").map((skill) => skill.id)).toEqual(["verifier-core"]);
+    expect(coreSkillsFor("analyst")).toEqual([]);
   });
 });

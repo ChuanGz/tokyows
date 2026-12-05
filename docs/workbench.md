@@ -69,6 +69,30 @@ agent questions when the stand-in is enabled.
 Read and edit the instructions each role uses. Every save keeps a version,
 and you can roll back.
 
+### Verifier core and custom skills
+
+The Verifier role always receives the mandatory core `verifier-core`
+(version `core-1`): Playwright E2E verification of the important user flows,
+tests with demonstrable value, change impact and test selection, and root
+cause routing. The core belongs to the role, so any agent assigned as Verifier
+receives it. It is applied when skills are resolved and again when the prompt
+is built. A custom skill with the ID `verifier-core`, an empty skill list, a
+replaced list, or another team file cannot remove or override it.
+
+Custom skills are independent. Put a `<id>.md` file in the skills directory
+or create the skill on the Skills screen, then name it in the Team screen's
+Skills field. Paste a list such as
+`state-transition-testing.md, async-behavior-testing.md`. Commas, semicolons,
+whitespace, and new lines separate names, the `.md` suffix is removed, and
+duplicates are dropped. Names missing from the library are listed under the
+field and block saving. Removing a name excludes its content from the next run
+and keeps the core and the remaining skills.
+
+A run pins the custom skill versions when it starts. The core is versioned in
+code. Each Verifier attempt records the core version label with its skill
+snapshot. A workspace or profile that lists only `verify`, or no custom skills,
+keeps working and receives the core on its next Verifier attempt.
+
 ## Work
 
 Browse sprints from the configured work source, refine items with an agent,

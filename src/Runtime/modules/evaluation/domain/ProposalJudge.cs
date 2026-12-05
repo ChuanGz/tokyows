@@ -32,7 +32,7 @@ internal sealed class ProposalJudge(
         var scratch = Path.Combine(options.ScratchDirectory, scope.Replace(':', '_'));
         Directory.CreateDirectory(scratch);
 
-        var prompt = prompts.ForEvaluation(profile, skills.Resolve(request.Skills, profile.Skills), request);
+        var prompt = prompts.ForEvaluation(profile, skills.Resolve(profile.RoleKey, request.Skills, profile.Skills), request);
         var response = await models.InvokeAsync(
             new ModelCall(metering.NextCallRef(scope), profile.Provider, profile.Model, profile.Effort, prompt.Prompt, prompt.OutputSchemaJson, scratch, AccessMode.ReadOnly, [], options.AttemptTimeout, ScriptKey),
             cancellationToken);

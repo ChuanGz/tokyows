@@ -38,7 +38,7 @@ internal sealed partial class AttemptRunner(
             return AttemptResult.Error($"The working copy '{request.WorkspacePath}' is outside the sandbox root.");
         }
 
-        var prompt = prompts.ForAttempt(profile, skills.Resolve(request.Skills, profile.Skills), request);
+        var prompt = prompts.ForAttempt(profile, skills.Resolve(profile.RoleKey, request.Skills, profile.Skills), request);
         var access = request.WorkspacePath is null ? AccessMode.ReadOnly : profile.Permissions.Mode;
         var call = new ModelCall(
             metering.NextCallRef(request.AttemptId),
@@ -93,7 +93,7 @@ internal sealed partial class AttemptRunner(
             return new QuestionAnswer(string.Empty, false, "The working copy is outside the sandbox root.", []);
         }
 
-        var prompt = prompts.ForAnswer(profile, skills.Resolve(request.Skills, profile.Skills), request);
+        var prompt = prompts.ForAnswer(profile, skills.Resolve(profile.RoleKey, request.Skills, profile.Skills), request);
         var response = await models.InvokeAsync(
             new ModelCall(metering.NextCallRef(scope), profile.Provider, profile.Model, profile.Effort, prompt.Prompt, prompt.OutputSchemaJson, workingDirectory, AccessMode.ReadOnly, [], options.AttemptTimeout, $"{profile.RoleKey}/answer"),
             cancellationToken);

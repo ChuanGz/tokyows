@@ -16,19 +16,54 @@ function providerProblems(agent: AgentProfile, providers: PoolProvider[]): strin
   return problems;
 }
 
-function agentProblems(agent: AgentProfile, providers: PoolProvider[]): string[] {
+export const verifierCore = { id: "verifier-core", version: "core-1" };
+
+export function coreSkillsFor(roleKey: string): { id: string; version: string }[] {
+  return roleKey === "verifier" ? [verifierCore] : [];
+}
+
+export function parseSkillList(text: string): string[] {
+  const seen = new Set<string>();
+  const ids: string[] = [];
+  for (const raw of text.split(/[\s,;]+/)) {
+    const id = raw.trim().replace(/\.md$/i, "");
+    if (id && !seen.has(id.toLowerCase())) {
+      seen.add(id.toLowerCase());
+      ids.push(id);
+    }
+  }
+  return ids;
+}
+
+export function unknownSkills(skills: string[], known: string[] | undefined): string[] {
+  if (!known) return [];
+  const library = new Set(known);
+  return skills.filter((skill) => !library.has(skill));
+}
+
+function skillProblems(agent: AgentProfile, known: string[] | undefined): string[] {
+  const unknown = unknownSkills(agent.skills, known);
+  const core = coreSkillsFor(agent.roleKey).map((skill) => skill.id);
+  const collisions = agent.skills.filter((skill) => core.includes(skill.toLowerCase()));
+  return [
+    ...unknown.map((skill) => `skill '${skill}' is not in the Skills library. Add ${skill}.md to the skills directory or create it on the Skills screen, then reload.`),
+    ...collisions.map((skill) => `'${skill}' is a mandatory core skill. It is always active and cannot be assigned as a custom skill.`),
+  ];
+}
+
+function agentProblems(agent: AgentProfile, providers: PoolProvider[], known: string[] | undefined): string[] {
   const problems: string[] = [];
   if (!agent.name.trim() && agent.roleKey !== "team-lead") problems.push("a name is required.");
   if (!agent.roleTitle.trim()) problems.push("a role title is required.");
   const range = tierRangeProblem(agent);
   if (range) problems.push(range);
-  return [...problems, ...providerProblems(agent, providers)];
+  return [...problems, ...providerProblems(agent, providers), ...skillProblems(agent, known)];
 }
 
-export function teamProblems(agents: AgentProfile[], providers: PoolProvider[]): string[] {
+export function teamProblems(agents: AgentProfile[], providers: PoolProvider[], known?: string[]): string[] {
   const roles = new Map<string, number>();
   for (const agent of agents) roles.set(agent.roleKey, (roles.get(agent.roleKey) ?? 0) + 1);
-  const problems = agents.flatMap((agent) => agentProblems(agent, providers).map((problem) => `${agentLabel(agent)}: ${problem}`));
+  const problems = agents.flatMap((agent) => agentProblems(agent, providers, known).map((problem) => `${agentLabel(agent)}: ${problem}`));
   const duplicates = [...roles].filter(([, count]) => count > 1).map(([role, count]) => `Role '${role}' has ${String(count)} Agents. Each role needs exactly one Agent.`);
   return [...problems, ...duplicates];
 }

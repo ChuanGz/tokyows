@@ -1,7 +1,8 @@
 import type { AgentProfile, PermissionMode, PoolProvider, Tier } from "../../../engine-client/types";
 import { Details } from "../../../ui/controls";
 import { splitList } from "../../../ui/format";
-import { switchProvider, withTier } from "../state/teamDraft";
+import { useState } from "react";
+import { coreSkillsFor, parseSkillList, switchProvider, unknownSkills, withTier } from "../state/teamDraft";
 
 const modes: PermissionMode[] = ["read-only", "workspace-run", "workspace-write"];
 const tiers: Tier[] = ["T1", "T2", "T3", "T4"];
@@ -9,7 +10,7 @@ const tierFields = ["tier", "minTier", "maxTier"] as const;
 
 type Change = (change: (agent: AgentProfile) => AgentProfile) => void;
 
-export function AgentCard({ agent, providers, edited, onChange }: { agent: AgentProfile; providers: PoolProvider[]; edited: boolean; onChange: Change }) {
+export function AgentCard({ agent, providers, library, edited, onChange }: { agent: AgentProfile; providers: PoolProvider[]; library?: string[] | undefined; edited: boolean; onChange: Change }) {
   const provider = providers.find((candidate) => candidate.name === agent.provider);
   const set = (change: Partial<AgentProfile>) => { onChange((current) => ({ ...current, ...change })); };
   return (
@@ -69,12 +70,48 @@ export function AgentCard({ agent, providers, edited, onChange }: { agent: Agent
             ))}
           </span>
         </label>
-        <label className="field">
-          Skills
-          <input className="input" value={agent.skills.join(", ")} onChange={(event) => { set({ skills: splitList(event.target.value) }); }} />
-        </label>
+        <SkillsField agent={agent} library={library} set={set} />
       </div>
       <AgentDetails agent={agent} set={set} />
+    </div>
+  );
+}
+
+function SkillsField({ agent, library, set }: { agent: AgentProfile; library?: string[] | undefined; set: (change: Partial<AgentProfile>) => void }) {
+  const saved = agent.skills.join(", ");
+  const [text, setText] = useState(saved);
+  const [seen, setSeen] = useState(saved);
+  if (saved !== seen) {
+    setSeen(saved);
+    if (parseSkillList(text).join(", ") !== saved) setText(saved);
+  }
+  const unknown = unknownSkills(agent.skills, library);
+  const core = coreSkillsFor(agent.roleKey);
+  return (
+    <div className="field">
+      <label className="field">
+        Skills
+        <input
+          className="input"
+          value={text}
+          placeholder="state-transition-testing.md, async-behavior-testing.md"
+          onChange={(event) => {
+            setText(event.target.value);
+            set({ skills: parseSkillList(event.target.value) });
+          }}
+          onBlur={() => { setText(agent.skills.join(", ")); }}
+        />
+      </label>
+      {core.length > 0 && (
+        <p className="muted small" aria-label={`Mandatory core of ${agent.id}`}>
+          Mandatory core, always active: {core.map((skill) => `${skill.id} (${skill.version})`).join(", ")}. Custom skills below are added to it.
+        </p>
+      )}
+      {unknown.length > 0 && (
+        <p className="small" role="alert">
+          Not in the Skills library: {unknown.join(", ")}. Put each file in the skills directory or create it on the Skills screen.
+        </p>
+      )}
     </div>
   );
 }

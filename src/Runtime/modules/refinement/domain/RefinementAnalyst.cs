@@ -34,7 +34,7 @@ internal sealed class RefinementAnalyst(
         var scratch = Path.Combine(options.ScratchDirectory, scope.Replace(':', '_'));
         Directory.CreateDirectory(scratch);
 
-        var prompt = prompts.ForRefinement(profile, skills.Resolve(request.Skills, profile.Skills), request);
+        var prompt = prompts.ForRefinement(profile, skills.Resolve(profile.RoleKey, request.Skills, profile.Skills), request);
         var response = await models.InvokeAsync(
             new ModelCall(metering.NextCallRef(scope), profile.Provider, model, effort, prompt.Prompt, prompt.OutputSchemaJson, scratch, AccessMode.ReadOnly, [], options.AttemptTimeout, ScriptKey),
             cancellationToken);

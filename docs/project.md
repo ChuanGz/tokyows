@@ -15,7 +15,7 @@
 | Flow | Edit stages and gates and keep each revision. | `Features__Flow`, [flow](workbench.md#flow) |
 | Knowledge | Search workspace knowledge, team lessons, and Team Lead cards. | `Features__Knowledge`, [flow](workbench.md#knowledge) |
 | Team | Set each agent’s name, role, provider, model, and effort. | `Features__Team`, [flow](workbench.md#team) |
-| Skills | Edit and roll back role instructions. | `Features__Skills`, [flow](workbench.md#skills) |
+| Skills | Edit and roll back role instructions. The Verifier always receives a mandatory Playwright E2E core, and operators attach custom skills in Team. | `Features__Skills`, [flow](workbench.md#skills) |
 | Work | Browse sprints, refine items, and plan drops. | `Features__Work`, [flow](workbench.md#work) |
 | Connect | Check integrations and edit domain rules. | `Features__Connect`, [flow](workbench.md#connect) |
 | Growth | Turn run signals into reviewed improvements. | `Features__Growth`, [flow](workbench.md#growth) |
@@ -43,6 +43,7 @@
 | Workflow API | ASP.NET Core | Expose feature availability and keep approval and evidence together in one atomic write. |
 | Frontend | React, TypeScript, and Vite | Run a same-origin work item and timeline UI with server-controlled decisions. |
 | UI tests | Vitest, jsdom, and Testing Library | Simulate healthy, disabled, stale, and failed requests and inspect rendered outcomes. |
+| Browser E2E | Playwright Test | Drive the Team skills workflow in a real browser. Run with `npm --prefix src/web run e2e` after `npx playwright install chromium`. Not part of `scripts/verify`, which has no browser. |
 | CI | GitHub Actions, SonarQube Cloud | Run repeatable checks and assess new code. |
 
 ## Versions
@@ -63,6 +64,7 @@
 | ESLint / TS plugin / Hooks plugin | 10.16.0 / 8.74.0 / 7.1.1 | Enforce type-aware rules, hook correctness, and nesting limits. |
 | Vite | 8.4.1 | Retain the source bundler line and pair with the supported Vitest version. |
 | Node types | @types/node 22.20.7 | Type-check the Vite server regression test against Node 22. |
+| Browser E2E | Playwright Test 1.65.2 (Apache-2.0), dev dependency only | Verify browser flows such as Team skills assignment, the same tool the Verifier core requires. Selected as the current release; `npm audit --audit-level=high` reports no advisories; installed with `--ignore-scripts` and the browser is downloaded separately. Its specs mock the engine API and prove UI behavior only, not persistence. |
 | UI unit tests | Vitest and V8 coverage 5.1.2, jsdom 31.0.1, Testing Library React 16.3.3 and DOM 10.4.2 | Run browser-shaped tests and supply LCOV evidence. The chosen versions pass the dependency audit. |
 | SonarScanner for .NET | 12.1.0 | Build-integrated C# and TypeScript analysis with a failing quality gate. |
 | .NET test tooling | Test SDK 18.0.1, xUnit 2.9.3, VS adapter 3.1.5, Coverlet 10.1.1 | Run portable assertions and send OpenCover evidence to CI. |

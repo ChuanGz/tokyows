@@ -19,7 +19,7 @@ internal sealed class PromptBuilder : IPromptBuilder
     public PromptPackage ForAttempt(AgentProfile profile, IReadOnlyList<Skill> skills, AttemptRequest request)
     {
         var builder = new StringBuilder();
-        AppendIdentity(builder, profile, skills);
+        AppendIdentity(builder, profile, EffectiveSkills.For(profile.RoleKey, skills));
 
         builder.AppendLine("# Your assignment");
         builder.AppendLine(CultureInfo.InvariantCulture, $"Stage: {request.StageNumber} · {request.StageName}");
