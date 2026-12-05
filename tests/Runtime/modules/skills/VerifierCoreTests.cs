@@ -40,8 +40,8 @@ public sealed class VerifierCoreTests
     [Fact]
     public void OtherRolesDoNotReceiveTheVerifierCore()
     {
-        Assert.Equal([CoreSkills.SharedId], EffectiveSkills.For(RoleKeys.Reviewer, []).Select(skill => skill.Id));
-        Assert.Equal([CoreSkills.SharedId], CoreSkills.For(RoleKeys.Reviewer).Select(skill => skill.Id));
+        Assert.Equal([CoreSkills.SharedId], EffectiveSkills.For(RoleKeys.TeamLead, []).Select(skill => skill.Id));
+        Assert.Equal([CoreSkills.SharedId], CoreSkills.For(RoleKeys.TeamLead).Select(skill => skill.Id));
     }
 
     [Fact]
