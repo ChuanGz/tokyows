@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Reject code from unapproved PR sources
+        if: github.event_name == 'pull_request'
+        env:
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          AGENT_LOGIN: ${{ vars.AGENT_LOGIN }}
+        run: |
+          test "$HEAD_REPO" = "$GITHUB_REPOSITORY"
+          test -n "$AGENT_LOGIN"
+          test "$PR_AUTHOR" = "$AGENT_LOGIN"
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: |
+          ./scripts/install-gitleaks "$RUNNER_TEMP/bin"
+          export PATH="$RUNNER_TEMP/bin:$PATH"
+          ./scripts/check-public history
+          npm --prefix src/web audit --audit-level=high
+
+  quality:
+    needs: security
+    outputs:
+      has_solution: ${{ steps.scope.outputs.has_solution }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          global-json-file: global.json
+      - id: scope
+        run: |
+          if test -f TokyoWS.slnx; then
+            echo "has_solution=true" >> "$GITHUB_OUTPUT"
+          fi
+      - run: ./scripts/verify
+
+  sonar:
+    needs: quality
+    if: github.event_name == 'pull_request' || needs.quality.outputs.has_solution == 'true'
+    environment: sonar-analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          global-json-file: global.json
+      - name: Run Sonar quality gate
+        env:
+          SONAR_ORG: ${{ vars.SONAR_ORG }}
+          SONAR_PROJECT: ${{ vars.SONAR_PROJECT }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: ./scripts/sonar

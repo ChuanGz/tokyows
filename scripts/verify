@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+git diff --check
+python3 -m unittest discover -s scripts -p 'test_*.py'
+dotnet restore tools/SourceRules --locked-mode
+dotnet format tools/SourceRules --verify-no-changes --no-restore --verbosity quiet
+dotnet run --project tools/SourceRules --no-restore -- "$PWD"
+npm --prefix src/web ci --ignore-scripts
+npm --prefix src/web run lint
+npm --prefix src/web run typecheck --if-present
+npm --prefix src/web run test --if-present
+npm --prefix src/web run build --if-present
+if test -f TokyoWS.slnx; then
+    dotnet restore --locked-mode
+    dotnet format --verify-no-changes --no-restore --verbosity quiet
+    dotnet test --no-restore --configuration Release
+fi

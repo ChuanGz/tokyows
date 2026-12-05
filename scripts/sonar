@@ -1,0 +1,20 @@
+#!/bin/sh
+set -eu
+: "${SONAR_ORG:?Set the SonarQube Cloud organization.}"
+: "${SONAR_PROJECT:?Set the SonarQube Cloud project.}"
+: "${SONAR_TOKEN:?Set the project analysis token in GitHub secrets.}"
+tools=$(mktemp -d)
+trap 'rm -rf "$tools"' EXIT
+dotnet tool install dotnet-sonarscanner --version 12.1.0 --tool-path "$tools"
+npm --prefix src/web ci --ignore-scripts
+dotnet restore --locked-mode
+"$tools/dotnet-sonarscanner" begin "/k:$SONAR_PROJECT" "/o:$SONAR_ORG" \
+    "/d:sonar.host.url=https://sonarcloud.io" "/d:sonar.token=$SONAR_TOKEN" \
+    "/d:sonar.projectBaseDir=$PWD" "/d:sonar.scanner.scanAll=true" \
+    "/d:sonar.qualitygate.wait=true" \
+    "/d:sonar.exclusions=**/node_modules/**,**/dist/**,**/bin/**,**/obj/**,data/**,.local/**" \
+    "/d:sonar.cs.opencover.reportsPaths=tests/**/coverage.opencover.xml" \
+    "/d:sonar.javascript.lcov.reportPaths=src/web/coverage/lcov.info"
+dotnet test --no-restore --configuration Release /p:CollectCoverage=true /p:CoverletOutputFormat=opencover
+npm --prefix src/web run coverage --if-present
+"$tools/dotnet-sonarscanner" end "/d:sonar.token=$SONAR_TOKEN"

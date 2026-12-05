@@ -1,0 +1,18 @@
+name: Report a reproducible bug
+description: Share impact and a reproduction using synthetic data.
+title: "Fix "
+body:
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Impact and reproduction
+      description: Who is affected, what happened, and what should happen?
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Version and non-sensitive evidence
+      description: Use synthetic values. Report security issues privately.
+    validations:
+      required: true

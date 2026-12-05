@@ -1,0 +1,83 @@
+name: Score PR
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: PR number
+        type: number
+        required: true
+      head:
+        description: Exact reviewed commit SHA
+        required: true
+      value:
+        description: User value (0–2)
+        required: true
+        type: number
+      scope:
+        description: Scope (0–2)
+        required: true
+        type: number
+      correctness:
+        description: Correctness (0–2)
+        required: true
+        type: number
+      evidence:
+        description: Evidence (0–2)
+        required: true
+        type: number
+      maintenance:
+        description: Maintainability (0–2)
+        required: true
+        type: number
+
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+
+jobs:
+  review:
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      AGENT_LOGIN: ${{ vars.AGENT_LOGIN }}
+      PR: ${{ inputs.pr }}
+      HEAD: ${{ inputs.head }}
+      VALUE: ${{ inputs.value }}
+      SCOPE: ${{ inputs.scope }}
+      CORRECTNESS: ${{ inputs.correctness }}
+      EVIDENCE: ${{ inputs.evidence }}
+      MAINTENANCE: ${{ inputs.maintenance }}
+    steps:
+      - name: Record review against the exact head
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$PR" =~ ^[1-9][0-9]*$ && "$HEAD" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ && -n "$AGENT_LOGIN" ]]
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" | jq -e \
+            --arg repo "$GITHUB_REPOSITORY" --arg head "$HEAD" --arg agent "$AGENT_LOGIN" \
+            '.state == "open" and .base.ref == "main" and .head.sha == $head and
+             .head.repo.full_name == $repo and .user.login == $agent' > /dev/null
+          body=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .body)
+          python3 -c '
+          import re, sys
+          body = sys.stdin.read()
+          headings = {"Issue", "Value and impact", "Flow", "Evidence", "Rollback", "Project tables"}
+          present = set(re.findall(r"^## ([^\n]+)", body, re.M))
+          if not headings <= present or not re.search(r"\b(?:fixes|closes|resolves)\s+#[1-9]\d*\b", body, re.I):
+              sys.exit("Fill in the PR template and link the accepted issue.")
+          if not re.search(r"```mermaid\s*\n", body) or "Observable result" in body:
+              sys.exit("Supply the real feature flow diagram.")
+          ' <<< "$body"
+          for score in "$VALUE" "$SCOPE" "$CORRECTNESS" "$EVIDENCE" "$MAINTENANCE"; do
+            [[ "$score" =~ ^[012]$ ]]
+          done
+          total=$((VALUE + SCOPE + CORRECTNESS + EVIDENCE + MAINTENANCE))
+          state=failure
+          if (( VALUE > 0 && total >= 8 )); then state=success; fi
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$HEAD" \
+            -f state="$state" -f context=maintainer-score -f description="Maintainer score: $total/10"
+          test "$state" = success
