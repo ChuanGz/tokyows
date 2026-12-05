@@ -79,6 +79,24 @@ public sealed class WorkbenchViewsTests : IDisposable
         Assert.Equal("backup", plan.GetProperty("assignment").GetString());
     }
 
+    [Fact]
+    public async Task PoolUsesFallbackAndBlocksNewRunsWhenAllCandidatesAreOffline()
+    {
+        using var factory = Start("Pool", "WorkflowPlayground");
+        using var client = factory.CreateClient();
+        using var primary = await client.PutAsJsonAsync("/api/pool/primary", new { revision = 1, available = false });
+        primary.EnsureSuccessStatusCode();
+        using var started = await client.PostAsync("/api/playground/samples/status-label/runs", content: null);
+        Assert.Equal(HttpStatusCode.Created, started.StatusCode);
+        var run = await started.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Contains("Backup replay", run.GetProperty("timeline")[0].GetProperty("detail").GetString()!, StringComparison.Ordinal);
+
+        using var backup = await client.PutAsJsonAsync("/api/pool/backup", new { revision = 2, available = false });
+        backup.EnsureSuccessStatusCode();
+        using var blocked = await client.PostAsync("/api/playground/samples/status-label/runs", content: null);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, blocked.StatusCode);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(data))

@@ -8,6 +8,7 @@
 | Workflow core | Run ordered stages, pause for approval, and retain structured stage outcomes. | [Flow and design](architecture.md) |
 | Workflow playground API | Start a sample workflow, approve or reject its plan, and fetch its report. | [Feature flag and flow](workflow-playground.md) |
 | Team | Review and change assignments for the sample roles. | [Flow and setup](workbench.md#team) |
+| Pool | See primary and fallback routing as replay candidates change. | [Flow and setup](workbench.md#pool) |
 | Flow | Inspect ordered stages and activate a new revision for future runs. | [Flow design](workbench.md#flow) |
 | Home dashboard | See pending approvals, completed runs, and stops from recent activity. | [Home flow](workbench.md#home) |
 | Run history and evidence | Reopen stable run timelines and resume pending work after restart. | [History flow](run-history.md) |
@@ -23,6 +24,7 @@
 | Git object format | SHA-256 | Use the existing GitHub history. SourceLink metadata is disabled because the pinned SDK rejects its 64-character revisions. |
 | Workflow core | C# with no runtime package references | Run independently of UI, providers, and storage. |
 | Team | C# and React | Local roster snapshots with revision checks. |
+| Pool | C# and React | Versioned candidate availability used by the replay runner. |
 | Flow definitions | C# validation and local snapshots | Pin the active revision when starting a run. |
 | Dashboard projection | C# read model and React | Summarize the same stored runs used by the history page. |
 | Workflow API | ASP.NET Core | Expose feature availability and keep approval and evidence together in atomic JSON snapshots. |
@@ -35,6 +37,7 @@
 | Component | Version | Reason |
 | --- | --- | --- |
 | Team API | Preview | Assign a primary or backup seat to a sample role. |
+| Pool API | Preview | Save availability and select the first able candidate. |
 | Flow API | Preview | Read stage order and save feedback changes with an expected revision. |
 | Home API | Preview | Group recent runs into actionable states and link to the timeline. |
 | Local run storage | JSON snapshots, preview | Preserve run evidence and decisions across restarts using .NET libraries. |
@@ -64,7 +67,7 @@
 | Check every committed snapshot | `./scripts/check-public history` |
 | Verify source, comments, and build checks | `./scripts/verify` |
 | Verify the core workflow | `dotnet test --configuration Release` |
-| Start the workflow API | `Data__Directory="$PWD/data" Features__WorkflowPlayground=true Features__RunHistory=true Features__Home=true Features__Flow=true Features__Team=true dotnet run --project src/Api --no-launch-profile --urls http://127.0.0.1:5080` |
+| Start the workflow API | `Data__Directory="$PWD/data" Features__WorkflowPlayground=true Features__RunHistory=true Features__Home=true Features__Flow=true Features__Team=true Features__Pool=true dotnet run --project src/Api --no-launch-profile --urls http://127.0.0.1:5080` |
 | Start a sample run | `curl -fsS -X POST http://127.0.0.1:5080/api/playground/samples/status-label/runs` |
 | Approve its plan | `curl -fsS -H 'Content-Type: application/json' -d '{"gate":"plan","approved":true}' http://127.0.0.1:5080/api/playground/runs/<run-id>/decision` |
 | Install and start the UI in a second terminal | `npm --prefix src/web ci && npm --prefix src/web run dev` |

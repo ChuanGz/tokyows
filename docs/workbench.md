@@ -47,3 +47,17 @@ flowchart LR
 An operator keeps the roles covered and sees which sample seat is primary.
 Assignments live in the private data directory. Enable the roster using
 `Features__Team`.
+
+## Pool
+
+```mermaid
+flowchart LR
+    A["Set candidate availability"] --> B["Start a new workflow"]
+    B --> C{"First available replay candidate?"}
+    C -->|Found| D["Pin the route and record it in history"]
+    C -->|None| E["Show a retryable unavailable state"]
+```
+
+An operator can take the primary replay candidate offline and see new runs
+route to the backup. This preview uses local replay candidates. Enable it with
+`Features__Pool`.

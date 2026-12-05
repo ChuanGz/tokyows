@@ -11,18 +11,25 @@ internal sealed record RunRecord(Guid Id, Sample Sample, DateTimeOffset UpdatedA
     public RunView View() => new(Id, Sample.Project, Sample.Title, UpdatedAt, Report, Timeline);
 }
 
-internal sealed class WorkflowRuns(DataFiles files, TimeProvider clock)
+internal sealed class WorkflowRuns(DataFiles files, TimeProvider clock, IConfiguration configuration)
 {
     private const string Area = "runs";
 
-    public RunView Start(Sample sample) => files.Access(() =>
+    public RunView? Start(Sample sample) => files.Access<RunView?>(() =>
     {
+        var routed = WorkbenchFeatures.Enabled(configuration, "Pool");
+        var route = routed ? PoolCatalog.Read(files).Select() : null;
+        if (routed && route is null)
+        {
+            return null;
+        }
+
         var id = Guid.NewGuid();
         var at = clock.GetUtcNow();
         var version = FlowVersion.Read(files);
         var run = sample.BuildFlow(version.Feedback).Start();
         var events = new List<RunEvent>();
-        Append(events, at, "started", "Run started", sample.Request);
+        Append(events, at, "started", "Run started", route is null ? sample.Request : $"{sample.Request} Route: {route.Label}.");
         AppendStages(events, run.Report, 0, at);
 
         var record = new RunRecord(id, sample, at, run.Report, new Dictionary<string, bool>(StringComparer.Ordinal), events.ToArray(), version.Feedback);

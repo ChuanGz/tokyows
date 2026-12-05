@@ -30,6 +30,7 @@ app.MapWorkflowPlayground();
 app.MapHomeDashboard();
 app.MapFlowEditor();
 app.MapTeamBoard();
+app.MapPoolBoard();
 await app.RunAsync();
 
 namespace TokyoWS.Api

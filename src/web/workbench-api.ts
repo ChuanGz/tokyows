@@ -96,3 +96,34 @@ export function loadTeam(signal: AbortSignal): Promise<TeamRoster> {
 export function assignSeat(role: string, revision: number, assignment: Assignment, signal: AbortSignal): Promise<TeamRoster> {
   return readJson("/api/team/" + encodeURIComponent(role), jsonRequest("PUT", { revision, assignment }, signal), isTeam);
 }
+
+interface PoolCandidate {
+  key: string;
+  label: string;
+  available: boolean;
+}
+
+export interface PoolView {
+  revision: number;
+  selected: string | null;
+  candidates: PoolCandidate[];
+}
+
+function isCandidate(value: unknown): value is PoolCandidate {
+  return isObject(value) && typeof value.key === "string" && typeof value.label === "string" &&
+    typeof value.available === "boolean";
+}
+
+function isPool(value: unknown): value is PoolView {
+  return isObject(value) && typeof value.revision === "number" &&
+    (value.selected === null || typeof value.selected === "string") &&
+    Array.isArray(value.candidates) && value.candidates.every(isCandidate);
+}
+
+export function loadPool(signal: AbortSignal): Promise<PoolView> {
+  return readJson("/api/pool", { signal }, isPool);
+}
+
+export function saveCandidate(key: string, revision: number, available: boolean, signal: AbortSignal): Promise<PoolView> {
+  return readJson("/api/pool/" + encodeURIComponent(key), jsonRequest("PUT", { revision, available }, signal), isPool);
+}

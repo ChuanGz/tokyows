@@ -12,6 +12,7 @@ internal static class WorkflowPlayground
             runHistory = WorkbenchFeatures.Enabled(app.Configuration, "RunHistory"),
             home = WorkbenchFeatures.Enabled(app.Configuration, "Home"),
             flow = WorkbenchFeatures.Enabled(app.Configuration, "Flow"),
+            pool = WorkbenchFeatures.Enabled(app.Configuration, "Pool"),
             team = WorkbenchFeatures.Enabled(app.Configuration, "Team"),
         });
         var playground = app.Feature("/api/playground", "WorkflowPlayground");
@@ -35,7 +36,9 @@ internal static class WorkflowPlayground
         }
 
         var run = runs.Start(sample);
-        return Results.Created($"/api/playground/runs/{run.Id}", run);
+        return run is null
+            ? Results.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "No replay route is available.")
+            : Results.Created($"/api/playground/runs/{run.Id}", run);
     }
 
     private static IResult Find(Guid id, WorkflowRuns runs)

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { decideRun, FeatureDisabledError, loadFlags, loadSamples, startRun } from "./api";
 import type { Flags, Report, Sample, WorkflowRun } from "./api";
 import { TeamPage } from "./TeamPage";
+import { PoolPage } from "./PoolPage";
 import { FlowPage } from "./FlowPage";
 import { HomePage } from "./HomePage";
 import { HistoryPage, workflowState } from "./history";
@@ -12,6 +13,7 @@ const pages = [
   { key: "workflowPlayground", label: "Playground" },
   { key: "runHistory", label: "Run history" },
   { key: "flow", label: "Flow" },
+  { key: "pool", label: "Pool" },
   { key: "team", label: "Team" },
 ] as const;
 
@@ -47,6 +49,7 @@ function Workspace({ flags, refresh }: { flags: Flags; refresh: () => void }) {
     runHistory: <HistoryPage initialId={historyId} />,
     workflowPlayground: <PlaygroundPage />,
     flow: <FlowPage />,
+    pool: <PoolPage />,
     team: <TeamPage />,
   };
 
