@@ -91,6 +91,19 @@ engineers receive, maps every criterion to an owner and a check, and returns an
 unsatisfiable criterion to Analyze. Permissions, response schemas, short paths,
 custom skill assignments, and run evidence are unchanged.
 
+### Implementation and review cores
+
+Kai receives `backend-core`, Aoi `frontend-core`, and Rin `reviewer-core`
+(version `core-1`). Engineers read the scope, criteria, source, and shared
+contract, make the smallest complete change, record hypothesis, check, result,
+and next action when blocked, and hand off exact check results and gaps. Kai
+checks validation, authorization, errors, retries, concurrency, and existing
+data, and uses storage evidence for persistence claims. Aoi covers loading,
+empty, error, retry, and validation states, cleanup, accessibility, and stale
+views, and gives the Verifier reproducible flows. Rin stays read-only, gives
+each finding a location, trigger, impact, evidence, severity, and root stage,
+and flags unsupported claims and verification invalidated by a later edit.
+
 ### Verifier core and custom skills
 
 The Verifier role always receives the mandatory core `verifier-core`

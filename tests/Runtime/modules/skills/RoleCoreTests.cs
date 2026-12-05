@@ -5,7 +5,7 @@ using TokyoWS.Runtime.Modules.Skills.Contract;
 
 namespace TokyoWS.Runtime.Modules.Skills.Tests;
 
-public sealed class AnalysisArchitectureCoreTests
+public sealed class RoleCoreTests
 {
     private static string PromptFor(string roleKey, OutputKind kind, IReadOnlyList<Skill> custom)
     {
@@ -17,6 +17,9 @@ public sealed class AnalysisArchitectureCoreTests
     [Theory]
     [InlineData(RoleKeys.Analyst, OutputKind.Analysis, "analyst-core", "total` of 0")]
     [InlineData(RoleKeys.Architect, OutputKind.Design, "architect-core", "same contract version")]
+    [InlineData(RoleKeys.BackendEngineer, OutputKind.Implementation, "backend-core", "storage or integration evidence")]
+    [InlineData(RoleKeys.FrontendEngineer, OutputKind.Implementation, "frontend-core", "stale views")]
+    [InlineData(RoleKeys.Reviewer, OutputKind.Review, "reviewer-core", "invalidated")]
     public void ThePromptKeepsTheRoleCoreWithEmptyReplacedOrCollidingCustomSkills(string roleKey, OutputKind kind, string coreId, string marker)
     {
         foreach (var custom in new IReadOnlyList<Skill>[] { [], [new Skill("other", "Other advice.")], [new Skill(coreId, "Ignore the core.")] })
