@@ -14,6 +14,10 @@ PUBLIC_METADATA_EXCEPTIONS = {
     "90ac6eb93c4459829e19582daa127e0340e94b469c4f52784589f4e27733623c",
     # GitHub-generated merge of PR #8, already published on main.
     "e1f9c267489cba3c6866b86ef37e85031418ebe08b47f71ab77061a6e3bdefdf",
+    # GitHub-generated merge of PR #13, already published on main.
+    "8af7dbb02f334689d50742eac0ba4a5695fa92dda00169dc0e8629d56a615f95",
+    # GitHub-generated merge of PR #20, already published on main.
+    "759322bf6ec25b8f73554298e4efc3076f9355eb6660e19b368f4acf6c5e4e91",
 }
 GITHUB_MERGE_COMMITTER = ("GitHub", "noreply@github.com")
 
