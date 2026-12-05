@@ -26,6 +26,7 @@ export interface Flags {
   workflowPlayground: boolean;
   runHistory: boolean;
   home: boolean;
+  flow: boolean;
 }
 
 export interface RunEvent {
@@ -105,7 +106,7 @@ export async function loadFlags(signal: AbortSignal): Promise<Flags> {
   if (!isObject(flags) || typeof flags.workflowPlayground !== "boolean") {
     throw new Error("Invalid availability response.");
   }
-  return { workflowPlayground: flags.workflowPlayground, runHistory: flags.runHistory === true, home: flags.home === true };
+  return { workflowPlayground: flags.workflowPlayground, runHistory: flags.runHistory === true, home: flags.home === true, flow: flags.flow === true };
 }
 
 export async function loadSamples(signal: AbortSignal): Promise<Sample[]> {

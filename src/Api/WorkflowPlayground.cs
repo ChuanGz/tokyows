@@ -11,6 +11,7 @@ internal static class WorkflowPlayground
             workflowPlayground = WorkbenchFeatures.Enabled(app.Configuration, "WorkflowPlayground"),
             runHistory = WorkbenchFeatures.Enabled(app.Configuration, "RunHistory"),
             home = WorkbenchFeatures.Enabled(app.Configuration, "Home"),
+            flow = WorkbenchFeatures.Enabled(app.Configuration, "Flow"),
         });
         var playground = app.Feature("/api/playground", "WorkflowPlayground");
         var history = app.Feature("/api/history", "RunHistory");

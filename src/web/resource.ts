@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FeatureDisabledError } from "./api";
 
 export type Resource<T> =
@@ -31,4 +31,31 @@ export function useResource<T>(load: (signal: AbortSignal) => Promise<T>) {
   }
 
   return { state, refresh };
+}
+
+export function useAction(onSuccess: () => void) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const active = useRef<AbortController>(null);
+  useEffect(() => () => { active.current?.abort(); }, []);
+
+  async function submit(action: (signal: AbortSignal) => Promise<unknown>) {
+    active.current?.abort();
+    const request = new AbortController();
+    active.current = request;
+    setBusy(true);
+    setProblem("");
+    try {
+      await action(request.signal);
+      if (!request.signal.aborted) onSuccess();
+    } catch (error) {
+      if (!request.signal.aborted) {
+        setProblem(error instanceof FeatureDisabledError ? "This feature is turned off." : "Couldn’t save. Refresh and try again.");
+      }
+    } finally {
+      if (!request.signal.aborted) setBusy(false);
+    }
+  }
+
+  return { submit, busy, problem };
 }

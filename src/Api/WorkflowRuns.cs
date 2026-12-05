@@ -6,7 +6,7 @@ internal sealed record RunEvent(int Sequence, DateTimeOffset At, string Kind, st
 
 internal sealed record RunView(Guid Id, string Project, string Title, DateTimeOffset UpdatedAt, RunReport Report, IReadOnlyList<RunEvent> Timeline);
 
-internal sealed record RunRecord(Guid Id, Sample Sample, DateTimeOffset UpdatedAt, RunReport Report, Dictionary<string, bool> Decisions, RunEvent[] Timeline)
+internal sealed record RunRecord(Guid Id, Sample Sample, DateTimeOffset UpdatedAt, RunReport Report, Dictionary<string, bool> Decisions, RunEvent[] Timeline, bool? Feedback = null)
 {
     public RunView View() => new(Id, Sample.Project, Sample.Title, UpdatedAt, Report, Timeline);
 }
@@ -19,12 +19,13 @@ internal sealed class WorkflowRuns(DataFiles files, TimeProvider clock)
     {
         var id = Guid.NewGuid();
         var at = clock.GetUtcNow();
-        var run = sample.BuildFlow().Start();
+        var version = FlowVersion.Read(files);
+        var run = sample.BuildFlow(version.Feedback).Start();
         var events = new List<RunEvent>();
         Append(events, at, "started", "Run started", sample.Request);
         AppendStages(events, run.Report, 0, at);
 
-        var record = new RunRecord(id, sample, at, run.Report, new Dictionary<string, bool>(StringComparer.Ordinal), events.ToArray());
+        var record = new RunRecord(id, sample, at, run.Report, new Dictionary<string, bool>(StringComparer.Ordinal), events.ToArray(), version.Feedback);
         files.Save(Area, id.ToString("N"), record);
         return record.View();
     });
@@ -55,7 +56,7 @@ internal sealed class WorkflowRuns(DataFiles files, TimeProvider clock)
                 return (null, true);
             }
 
-            var run = record.Sample.BuildFlow().Resume(record.Report);
+            var run = record.Sample.BuildFlow(record.Feedback ?? true).Resume(record.Report);
             var report = run.Decide(approved);
             var at = clock.GetUtcNow();
             var events = new List<RunEvent>(record.Timeline);

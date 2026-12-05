@@ -18,3 +18,18 @@ flowchart LR
 The first screen helps an operator find approvals and stopped work. Counts use
 the latest 50 runs. The dashboard shows 12 entries and links to History when
 `Features__RunHistory` is enabled. Use `Features__Home` to enable the dashboard.
+
+## Flow
+
+```mermaid
+flowchart LR
+    A["Inspect stages and the plan gate"] --> B["Choose whether to include feedback"]
+    B --> C{"Revision is current?"}
+    C -->|Yes| D["Save the version for new runs"]
+    C -->|No| E["Refresh and review the new version"]
+    D --> F["Existing runs use their saved flow"]
+```
+
+An operator can review stage order and the mandatory plan gate. The first
+editor supports changing the optional feedback stage. Approval stays before
+implementation. Use `Features__Flow` to enable this view and its API.

@@ -34,6 +34,32 @@ public sealed class WorkbenchViewsTests : IDisposable
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
+    [Fact]
+    public async Task NewFlowVersionOnlyChangesFutureRuns()
+    {
+        using var factory = Start("Flow", "WorkflowPlayground");
+        using var client = factory.CreateClient();
+        using var original = await client.PostAsync("/api/playground/samples/status-label/runs", content: null);
+        using var saved = await client.PutAsJsonAsync("/api/flow", new { revision = 1, feedback = false });
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        using var stale = await client.PutAsJsonAsync("/api/flow", new { revision = 1, feedback = true });
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+
+        using var later = await client.PostAsync("/api/playground/samples/status-label/runs", content: null);
+        var earlierReport = await Finish(client, original.Headers.Location!);
+        var laterReport = await Finish(client, later.Headers.Location!);
+        Assert.Equal(5, earlierReport.GetProperty("steps").GetArrayLength());
+        Assert.Equal(4, laterReport.GetProperty("steps").GetArrayLength());
+    }
+
+    private static async Task<JsonElement> Finish(HttpClient client, Uri location)
+    {
+        using var response = await client.PostAsJsonAsync(location + "/decision", new { gate = "plan", approved = true });
+        response.EnsureSuccessStatusCode();
+        var report = await response.Content.ReadFromJsonAsync<JsonElement>();
+        return report.GetProperty("report");
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(data))

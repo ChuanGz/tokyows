@@ -28,6 +28,7 @@ app.Use(async (context, next) =>
 app.MapGet("/health", () => Results.Ok(new { status = "ready" }));
 app.MapWorkflowPlayground();
 app.MapHomeDashboard();
+app.MapFlowEditor();
 await app.RunAsync();
 
 namespace TokyoWS.Api

@@ -17,6 +17,8 @@ public enum StepKind
     Feedback,
 }
 
+public sealed record FlowStage(string Key, string Label, StepKind Kind, bool ApprovalAfter);
+
 public sealed record StepResult(bool Passed, string Detail);
 
 public sealed record StepReport(string Key, string Label, StepResult Result);
@@ -59,6 +61,9 @@ public sealed class Flow
 
         RequireImplementationGate(this.steps);
     }
+
+    public IReadOnlyList<FlowStage> Describe() =>
+        steps.Select(step => new FlowStage(step.Key, step.Label, step.Kind, step.ApprovalAfter)).ToArray();
 
     public FlowRun Start() => new(steps);
 
