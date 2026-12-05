@@ -63,6 +63,8 @@ public static class CoreSkills
     private static readonly Dictionary<string, SkillSnapshot> RoleCores = new Dictionary<string, SkillSnapshot>(StringComparer.Ordinal)
     {
         [RoleKeys.Verifier] = new(VerifierId, CoreVersion, VerifierInstructions),
+        [RoleKeys.Analyst] = new("analyst-core", CoreVersion, RoleCoreText.Analyst),
+        [RoleKeys.Architect] = new("architect-core", CoreVersion, RoleCoreText.Architect),
     };
 
     public static IReadOnlyList<SkillSnapshot> For(string roleKey)
