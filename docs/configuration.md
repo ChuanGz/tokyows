@@ -12,7 +12,7 @@ flowchart LR
     B -->|Yes| D["Write missing built-in defaults to the workspace"]
     D --> E["Apply engine migrations"]
     E --> F{"Workspace__Demo?"}
-    F -->|Yes| G["Run the Goal Tracker sample with scripted replies"]
+    F -->|Yes| G["Replay the Goal Tracker sprint with scripted replies"]
     F -->|No| H["Start job workers"]
     G --> H
 ```
@@ -45,7 +45,7 @@ team in the Team view, or point `Workspace__Team` to your own file.
 | --- | --- | --- |
 | `Data__Directory` | Local application data, `TokyoWS` | Holds `playground.db`, `tokyows.db`, scratch files, and run workspaces. |
 | `Workspace__Root` | `{Data__Directory}/workspace` | Holds the team, flow, skills, Team Lead notes, local work items, and reports. |
-| `Workspace__Demo` | `false` | Uses scripted replies and runs the Goal Tracker sample once at startup. |
+| `Workspace__Demo` | `false` | Uses scripted replies and replays the [Goal Tracker sprint](demo-sprint.md) when the engine database is empty. |
 | `Workspace__Id` | `tokyows` | Names the workspace in Home and health responses. |
 | `Workspace__Workers` | `2` | Number of background job workers. `0` disables them. |
 | `Workspace__Team`, `Workspace__Flow`, `Workspace__Skills` | Built-in files under `defaults/` | Use your own team file, flow file, or skills folder. Paths are relative to the workspace root. |

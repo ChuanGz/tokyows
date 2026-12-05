@@ -44,6 +44,7 @@ internal sealed class TimelineReader(EngineOptions options) : ITimeline
         "escalations.requested" => (TimelineCategory.Escalation, S(e, "requesterLabel"), $"Asked the Team Lead for {(S(e, "requestType") == "ProposalDecision" ? "a decision on a proposal" : "ideas")}: {S(e, "question")}"),
         "escalations.answered" => (TimelineCategory.Escalation, S(e, "advisorLabel"), B(e, "available") ? $"Advised: {S(e, "recommendedNextStep")}" : $"Could not advise: {S(e, "rationale")}"),
         "escalations.feedback-recorded" => (TimelineCategory.Human, S(e, "actorLabel"), $"Marked the Team Lead's advice as {S(e, "verdict")}."),
+        "lessons.recorded" => (TimelineCategory.Human, S(e, "recordedBy"), $"Recorded a team lesson for later runs: {S(e, "lesson")}"),
         "alerts.raised" => (TimelineCategory.Alert, Labels.WorkflowEngine, $"Alert for {options.OperatorLabel}: {Prose.Sentence(S(e, "title"))} {S(e, "actionNeeded")}"),
         "alerts.repeated" => (TimelineCategory.Alert, Labels.WorkflowEngine, $"The same alert happened again ({S(e, "occurrences")} times)."),
         "alerts.resolved" => (TimelineCategory.Human, S(e, "actorLabel"), "Resolved an alert."),

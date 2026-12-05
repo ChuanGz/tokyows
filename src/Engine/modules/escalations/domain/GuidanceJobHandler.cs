@@ -1,6 +1,7 @@
 using TokyoWS.Engine.Infra;
 using TokyoWS.Engine.Modules.Crew.Contract;
 using TokyoWS.Engine.Modules.Escalations.Contract;
+using TokyoWS.Engine.Modules.Lessons.Contract;
 using TokyoWS.Engine.Modules.Runs.Contract;
 using TokyoWS.Engine.Modules.Skills.Contract;
 using TokyoWS.Engine.Modules.Usage.Contract;
@@ -8,10 +9,12 @@ using TokyoWS.Runtime.Contract;
 
 namespace TokyoWS.Engine.Modules.Escalations.Domain;
 
-internal sealed class GuidanceJobHandler(Escalations escalations, IGuidanceAdvisor advisor, IRuns runs, IAgents agents, ISkills skills, IUsage usage)
+internal sealed class GuidanceJobHandler(Escalations escalations, IGuidanceAdvisor advisor, IRuns runs, IAgents agents, ISkills skills, ILessons lessons, IUsage usage)
     : JobHandler<GuidanceRequest, GuidanceReply>
 {
     private const string DefaultAdvisorLabel = "Team Lead";
+
+    private const int MaxLessons = 5;
 
     public override string Kind => Escalations.JobKind;
 
@@ -38,7 +41,8 @@ internal sealed class GuidanceJobHandler(Escalations escalations, IGuidanceAdvis
             record.Trace,
             record.Diagnosis,
             teamLead,
-            teamLead is null ? null : await skills.ForRunAsync(session, record.RunId, teamLead.Skills));
+            teamLead is null ? null : await skills.ForRunAsync(session, record.RunId, teamLead.Skills),
+            (await lessons.RelevantAsync(session, record.RunId, record.StageKey, MaxLessons)).Select(lesson => $"{lesson.WorkLabel}: {lesson.Situation} → {lesson.Lesson}").ToList());
     }
 
     protected override Task<GuidanceReply> ExecuteAsync(GuidanceRequest input, CancellationToken cancellationToken) =>

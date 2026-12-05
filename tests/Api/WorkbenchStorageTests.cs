@@ -9,6 +9,8 @@ namespace TokyoWS.Tests;
 
 public sealed class WorkbenchStorageTests : IDisposable
 {
+    private static readonly string[] DemoProposalStatuses = ["Active", "Evaluated"];
+
     private readonly string data = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
 
     [Fact]
@@ -32,19 +34,86 @@ public sealed class WorkbenchStorageTests : IDisposable
     }
 
     [Fact]
-    public async Task TheDemoWorkspaceCompletesAGoalTrackerRunWithTheBuiltInTeam()
+    public async Task TheDemoWorkspaceRunsTheGoalTrackerSprintWithTheBuiltInTeam()
     {
         using var factory = Start("Runs", "Team", "Flow", "Home");
         using var client = factory.WithWebHostBuilder(builder => builder.UseSetting("Workspace:Demo", "true")).CreateClient();
 
         var runs = await client.GetFromJsonAsync<JsonElement>("/api/runs");
-        var run = Assert.Single(runs.EnumerateArray());
-        Assert.Equal("Done", run.GetProperty("state").GetString());
+        var states = runs.EnumerateArray().ToDictionary(WorkKey, run => run.GetProperty("state").GetString());
+        Assert.Equal("Done", states["GOAL-1"]);
+        Assert.Equal("Done", states["GOAL-2"]);
+        Assert.Equal("Done", states["GOAL-3"]);
+        Assert.Equal("Done", states["GOAL-5"]);
+        Assert.Equal("Done", states["GOAL-6"]);
+        Assert.Equal("Done", states["GOAL-7"]);
+        Assert.Equal("AwaitingApproval", states["GOAL-4"]);
         var team = await client.GetFromJsonAsync<JsonElement>("/api/team");
         var names = team.GetProperty("agents").EnumerateArray().Select(agent => agent.GetProperty("name").GetString() ?? string.Empty).ToArray();
         Assert.Equal(new[] { "Ren", "Rei", "Kai", "Aoi", "Sora", "Rin", string.Empty }, names);
         var flow = await client.GetFromJsonAsync<JsonElement>("/api/flow");
         Assert.Contains("design-approval", flow.GetRawText(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TheDemoSprintRecordsReworkGuidanceLessonsAndGrowth()
+    {
+        using var factory = Start("Runs", "Knowledge", "Growth");
+        using var client = factory.WithWebHostBuilder(builder => builder.UseSetting("Workspace:Demo", "true")).CreateClient();
+        var runs = (await client.GetFromJsonAsync<JsonElement>("/api/runs")).EnumerateArray().ToDictionary(WorkKey, run => run.GetProperty("id").GetString());
+
+        var progress = await client.GetFromJsonAsync<JsonElement>($"/api/runs/{runs["GOAL-3"]}");
+        Assert.Equal("Round down", Assert.Single(progress.GetProperty("decisions").EnumerateArray()).GetProperty("choice").GetString());
+        Assert.Equal("corrected", Assert.Single(progress.GetProperty("guidance").EnumerateArray()).GetProperty("feedbackVerdict").GetString());
+        Assert.Contains(progress.GetProperty("findings").EnumerateArray(), finding => finding.GetProperty("disposition").GetString() == "rework:implement");
+        Assert.Contains(progress.GetProperty("attempts").EnumerateArray(), attempt => attempt.GetProperty("state").GetString() == "Failed");
+
+        var order = await client.GetFromJsonAsync<JsonElement>($"/api/runs/{runs["GOAL-2"]}");
+        Assert.Contains(order.GetProperty("gates").EnumerateArray(), gate => gate.GetProperty("status").GetString() == "Rejected");
+        Assert.Contains(order.GetProperty("questions").EnumerateArray(), question => question.GetProperty("status").GetString() == "Unresolved");
+        Assert.All(order.GetProperty("alerts").EnumerateArray(), alert => Assert.Equal("Resolved", alert.GetProperty("status").GetString()));
+
+        var scope = await client.GetFromJsonAsync<JsonElement>($"/api/runs/{runs["GOAL-5"]}");
+        Assert.All(scope.GetProperty("attempts").EnumerateArray(), attempt => Assert.Equal("analyze", attempt.GetProperty("stageKey").GetString()));
+        Assert.Equal("LastingImpact", Assert.Single(scope.GetProperty("decisions").EnumerateArray()).GetProperty("kind").GetString());
+
+        var feedback = await client.GetFromJsonAsync<JsonElement>($"/api/runs/{runs["GOAL-6"]}");
+        var stages = feedback.GetProperty("attempts").EnumerateArray().Select(attempt => attempt.GetProperty("stageKey").GetString()).ToList();
+        Assert.True(stages.LastIndexOf("analyze") > stages.IndexOf("verify"), "Verify should send GOAL-6 back to Analyze.");
+        Assert.Contains(feedback.GetProperty("questions").EnumerateArray(), question => question.GetProperty("toRole").GetString() == "analyst" && question.GetProperty("status").GetString() == "Answered");
+
+        var regression = await client.GetFromJsonAsync<JsonElement>($"/api/runs/{runs["GOAL-7"]}");
+        Assert.DoesNotContain(regression.GetProperty("attempts").EnumerateArray(), attempt => attempt.GetProperty("stageKey").GetString() is "design" or "implement");
+
+        var lessons = await client.GetFromJsonAsync<JsonElement>("/api/knowledge/lessons");
+        var kinds = lessons.EnumerateArray().Select(lesson => lesson.GetProperty("kind").GetString()).ToHashSet();
+        Assert.Superset(new HashSet<string?> { "decision", "correction", "change-request" }, kinds);
+        var search = await client.GetFromJsonAsync<JsonElement>("/api/knowledge?q=round%20down");
+        Assert.Contains(search.GetProperty("hits").EnumerateArray(), hit => hit.GetProperty("source").GetString() == "Team lessons");
+
+        var signals = (await client.GetFromJsonAsync<JsonElement>("/api/growth/signals")).EnumerateArray().Select(signal => signal.GetProperty("key").GetString()).ToList();
+        Assert.Contains("recurring-failure:frontend-engineer@implement", signals);
+        Assert.Contains("upstream-rework:implement", signals);
+        Assert.Contains("team-lead-correction:team-lead", signals);
+        var proposals = (await client.GetFromJsonAsync<JsonElement>("/api/growth/proposals")).EnumerateArray().Select(proposal => proposal.GetProperty("status").GetString()).Order(StringComparer.Ordinal).ToList();
+        Assert.Equal(DemoProposalStatuses, proposals);
+    }
+
+    [Fact]
+    public async Task ARestartedDemoKeepsItsRunsAndDoesNotStartTheSprintAgain()
+    {
+        using (var factory = Start("Runs"))
+        using (var client = factory.WithWebHostBuilder(builder => builder.UseSetting("Workspace:Demo", "true")).CreateClient())
+        {
+            Assert.Equal(7, (await client.GetFromJsonAsync<JsonElement>("/api/runs")).GetArrayLength());
+        }
+
+        SqliteConnection.ClearAllPools();
+        using (var factory = Start("Runs"))
+        using (var client = factory.WithWebHostBuilder(builder => builder.UseSetting("Workspace:Demo", "true")).CreateClient())
+        {
+            Assert.Equal(7, (await client.GetFromJsonAsync<JsonElement>("/api/runs")).GetArrayLength());
+        }
     }
 
     [Theory]
@@ -66,6 +135,9 @@ public sealed class WorkbenchStorageTests : IDisposable
         using var response = await client.GetAsync(route);
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
+
+    private static string WorkKey(JsonElement run) =>
+        run.GetProperty("workItem").GetProperty("reference").GetProperty("key").GetString() ?? string.Empty;
 
     public void Dispose()
     {

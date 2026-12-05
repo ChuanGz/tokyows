@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using TokyoWS.Connectors.Contract;
 using TokyoWS.Engine.Modules.Alerts.Contract;
 using TokyoWS.Engine.Modules.Alerts.Domain;
 using TokyoWS.Engine.Modules.Alerts.Store;
@@ -37,6 +38,9 @@ using TokyoWS.Engine.Modules.Handoffs.Domain;
 using TokyoWS.Engine.Modules.Handoffs.Store;
 using TokyoWS.Engine.Modules.Knowledge.Contract;
 using TokyoWS.Engine.Modules.Knowledge.Domain;
+using TokyoWS.Engine.Modules.Lessons.Contract;
+using TokyoWS.Engine.Modules.Lessons.Domain;
+using TokyoWS.Engine.Modules.Lessons.Store;
 using TokyoWS.Engine.Modules.Notifications.Contract;
 using TokyoWS.Engine.Modules.Notifications.Domain;
 using TokyoWS.Engine.Modules.Notifications.Store;
@@ -129,6 +133,9 @@ public static class EngineRegistration
         services.AddSingleton<ITriage, TriagePolicy>();
         services.AddSingleton<IAssignments, AssignmentPlanner>();
         services.AddSingleton<IKnowledge, KnowledgeSearcher>();
+        Handlers<Lessons>(services, typeof(DecisionMade), typeof(GateDecided), typeof(AdviceFeedbackRecorded));
+        services.AddSingleton<ILessons>(provider => provider.GetRequiredService<Lessons>());
+        services.AddSingleton<IKnowledgeSource, LessonsKnowledgeSource>();
 
         services.AddSingleton<Escalations>();
         services.AddSingleton<IEscalations>(provider => provider.GetRequiredService<Escalations>());
@@ -200,6 +207,7 @@ public static class EngineRegistration
         services.AddSingleton<ISchema, StagesSchema>();
         services.AddSingleton<ISchema, NotificationsSchema>();
         services.AddSingleton<ISchema, StandInSchema>();
+        services.AddSingleton<ISchema, LessonsSchema>();
     }
 
     private static void Handlers<THandler>(IServiceCollection services, params Type[] eventTypes)

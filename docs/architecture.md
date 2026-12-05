@@ -20,7 +20,7 @@ flowchart LR
 | Project | Owns |
 | --- | --- |
 | `src/Core` | The playground workflow core: step order, gates, and reports. |
-| `src/Engine` | Runs, stages, gates, decisions, flows, team, pool, skills, growth, work, and the job queue. Each module keeps its contract, domain, and store. |
+| `src/Engine` | Runs, stages, gates, decisions, lessons, flows, team, pool, skills, growth, work, and the job queue. Each module keeps its contract, domain, and store. |
 | `src/RuntimeContract`, `src/Runtime` | Agent attempts through CLI providers, prompts, the sandbox, build and test tools, guidance, and metering. |
 | `src/ConnectorsContract`, `src/Connectors` | Work items, repository workspaces, and platform clients. |
 | `src/Api` | Hosting, feature flags, built-in defaults, and HTTP endpoints. |
@@ -36,4 +36,5 @@ flowchart LR
 | Built-in defaults are written to the workspace only when missing. | A user’s edits are never overwritten. |
 | The model follows the agent CLI found on the machine, with medium effort. | A public project cannot know which plan each user has. See [configuration](configuration.md#model-defaults). |
 | Nothing depends on the Office. | Turning the 3D view off changes no run outcome. |
+| A lesson is written in the same transaction as the decision that taught it. | A rolled-back decision never leaves a lesson behind, and a second verdict on the same advice replaces the first. |
 | Validate the playground step order before a run and snapshot the definition. | An active run keeps its own order. |

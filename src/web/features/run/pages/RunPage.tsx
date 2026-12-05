@@ -4,8 +4,9 @@ import { engine } from "../../../engine-client/client";
 import { runStateLabel, runStateTone } from "../../../engine-client/labels";
 import type { RunDetail, RunRecord } from "../../../engine-client/types";
 import { usePolling } from "../../../engine-client/usePolling";
-import { Notice, Tag } from "../../../ui/controls";
+import { Empty, Notice, Tag } from "../../../ui/controls";
 import { timeAgo } from "../../../ui/format";
+import { LessonList } from "../../../ui/LessonList";
 import { ActionPanel } from "../components/ActionPanel";
 import { AttemptList } from "../components/AttemptList";
 import { EvidenceList } from "../components/EvidenceList";
@@ -19,7 +20,7 @@ import { UsagePanel } from "../components/UsagePanel";
 
 type WorkspaceTarget = "vscode" | "explorer";
 
-const tabs = ["Timeline", "Reports (A/D)", "Work", "Handoffs", "Team Lead", "Operator stand-in", "Evidence", "Usage"] as const;
+const tabs = ["Timeline", "Reports (A/D)", "Work", "Handoffs", "Team Lead", "Lessons", "Operator stand-in", "Evidence", "Usage"] as const;
 type TabName = (typeof tabs)[number];
 
 export function RunPage({ runId }: { runId: string }) {
@@ -65,6 +66,7 @@ export function RunPage({ runId }: { runId: string }) {
           <button key={name} role="tab" aria-selected={tab === name} onClick={() => { setTab(name); }}>
             {name}
             {name === "Team Lead" && data.guidance.length > 0 ? ` (${String(data.guidance.length)})` : ""}
+            {name === "Lessons" && data.lessons.length > 0 ? ` (${String(data.lessons.length)})` : ""}
           </button>
         ))}
       </div>
@@ -120,6 +122,8 @@ function RunTab({ tab, runId, detail, onChanged }: { tab: TabName; runId: string
       return <ExchangeList handoffs={detail.handoffs} questions={detail.questions} />;
     case "Team Lead":
       return <GuidanceList guidance={detail.guidance} runId={runId} revision={detail.run.revision} onChanged={onChanged} />;
+    case "Lessons":
+      return <RunLessons lessons={detail.lessons} />;
     case "Operator stand-in":
       return <StandInList runId={runId} />;
     case "Evidence":
@@ -127,4 +131,11 @@ function RunTab({ tab, runId, detail, onChanged }: { tab: TabName; runId: string
     case "Usage":
       return <UsagePanel runId={runId} />;
   }
+}
+
+function RunLessons({ lessons }: { lessons: RunDetail["lessons"] }) {
+  if (lessons.length === 0) {
+    return <Empty>This run has not taught the team a lesson yet. Decisions, rejected gates with a note, and corrected advice become lessons.</Empty>;
+  }
+  return <LessonList lessons={lessons} showRun={false} />;
 }

@@ -8,6 +8,7 @@ import type {
   FlowView,
   Health,
   KnowledgeSearch,
+  LessonRecord,
   ModelSelection,
   OverviewSnapshot,
   PoolProvider,
@@ -153,6 +154,7 @@ export const engine = {
     post<WorkspaceOpenResult>(`/api/runs/${encodeURIComponent(runId)}/open-workspace`, { target }),
   usage: (runId: string) => get<UsageSummary>(`/api/runs/${encodeURIComponent(runId)}/usage`),
   knowledge: (query: string) => get<KnowledgeSearch>(`/api/knowledge?q=${encodeURIComponent(query)}`),
+  lessons: () => get<LessonRecord[]>("/api/knowledge/lessons"),
   startRun: (source: string, key: string, requestId = newRequestId()) => command("/api/runs", { source, key, requestId }),
   control: (runId: string, revision: number, control: RunControl, requestId = newRequestId()) =>
     command(`/api/runs/${encodeURIComponent(runId)}/controls`, { ...control, expectedRevision: revision, requestId }),

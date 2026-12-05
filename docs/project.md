@@ -8,11 +8,12 @@
 | Workflow engine | Run work items through flow stages with agents, gates, retries, and evidence. | [Architecture](architecture.md) |
 | Agent runtime | Run agent attempts through the CLI found on the machine, inside a sandbox with build and test tools. | [Model defaults](configuration.md#model-defaults) |
 | Connectors | Read local or Jira work items, prepare repository workspaces, and notify Webex. | [Settings](configuration.md#settings) |
-| Demo mode | See a Goal Tracker run finish end to end without an agent CLI. | `Workspace__Demo`, [startup flow](configuration.md#startup) |
+| Demo mode | Watch a Goal Tracker sprint with questions, decisions, guidance, rework, lessons, and Growth proposals, then decide the last run yourself. | `Workspace__Demo`, [sprint demo](demo-sprint.md) |
+| Team lessons | Operator decisions, rejected gates, and corrected advice become lessons that later runs and the Team Lead read. | `Features__Knowledge`, [learning loop](demo-sprint.md#learning-loop) |
 | Home | See stages, active agents, and what needs the operator first. | `Features__Home`, [flow](workbench.md#home) |
 | Runs | Start runs, follow attempts and evidence, and approve, reject, or answer agents. | `Features__Runs`, [flow](workbench.md#runs) |
 | Flow | Edit stages and gates and keep each revision. | `Features__Flow`, [flow](workbench.md#flow) |
-| Knowledge | Search workspace knowledge and Team Lead cards. | `Features__Knowledge`, [flow](workbench.md#knowledge) |
+| Knowledge | Search workspace knowledge, team lessons, and Team Lead cards. | `Features__Knowledge`, [flow](workbench.md#knowledge) |
 | Team | Set each agent’s name, role, provider, model, and effort. | `Features__Team`, [flow](workbench.md#team) |
 | Skills | Edit and roll back role instructions. | `Features__Skills`, [flow](workbench.md#skills) |
 | Work | Browse sprints, refine items, and plan drops. | `Features__Work`, [flow](workbench.md#work) |
@@ -80,7 +81,7 @@
 | Verify source, comments, and build checks | `./scripts/verify` |
 | Verify the core workflow | `dotnet test --configuration Release` |
 | Start the local workbench API | `./scripts/start-workbench` |
-| Start it with the Goal Tracker demo | `Workspace__Demo=true ./scripts/start-workbench` |
+| Start it with the Goal Tracker sprint demo | `Workspace__Demo=true ./scripts/start-workbench` with an empty `Data__Directory` |
 | Start a sample run | `curl -fsS -X POST http://127.0.0.1:5080/api/playground/samples/status-label/runs` |
 | Approve its plan | `curl -fsS -H 'Content-Type: application/json' -d '{"gate":"plan","approved":true}' http://127.0.0.1:5080/api/playground/runs/<run-id>/decision` |
 | Disable an individual feature | Set its documented flag, for example `Features__Office=false ./scripts/start-workbench`. |

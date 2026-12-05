@@ -53,4 +53,21 @@ public sealed class PromptBuilderTests
         Assert.Contains("unverified input", package.Prompt, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("formal logic or mathematical notation", package.Prompt, StringComparison.OrdinalIgnoreCase);
     }
+
+    [Fact]
+    public void TheTeamLeadSeesTheLessonsTheOperatorTaughtBeforeTheRequest()
+    {
+        var request = new GuidanceRequest(
+            "run_3", "Aoi · React", RoleKeys.FrontendEngineer, 3, "Implement", "Implement progress().", "Verify checks it.",
+            "Where should the empty case go?", RequestType.Ideas, null, [], null,
+            Lessons: ["GOAL-3: Aoi asked about NaN% → Name every boundary case: empty, none done, all done."]);
+
+        var package = new PromptBuilder().ForGuidance(Kai, [], [], request);
+
+        Assert.Contains("# Lessons the operator taught the team in earlier runs", package.Prompt, StringComparison.Ordinal);
+        Assert.Contains("- GOAL-3: Aoi asked about NaN% → Name every boundary case", package.Prompt, StringComparison.Ordinal);
+        Assert.True(
+            package.Prompt.IndexOf("# Lessons the operator taught", StringComparison.Ordinal)
+            < package.Prompt.IndexOf("# Request for guidance", StringComparison.Ordinal));
+    }
 }

@@ -44,8 +44,19 @@ started with. Roll back to an earlier revision when needed.
 
 ## Knowledge
 
-Search workspace knowledge and read the Team Lead cards that agents use for
-decisions and conventions.
+Search workspace knowledge and team lessons, and read the Team Lead cards that
+agents use for decisions and conventions.
+
+```mermaid
+flowchart LR
+    A["Operator decides, rejects a gate with a note, or corrects advice"] --> B["A lesson is recorded with the run"]
+    B --> C["Later attempts in the same stage get it as context"]
+    B --> D["The Team Lead reads it before advising"]
+    B --> E["Knowledge lists it and finds it in search"]
+```
+
+A correction to the Team Lead's advice reaches every stage. Other lessons reach
+the stage they came from. The run page lists the lessons each run recorded.
 
 ## Team
 
