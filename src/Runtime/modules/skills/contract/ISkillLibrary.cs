@@ -9,12 +9,11 @@ public static class EffectiveSkills
     public static IReadOnlyList<Skill> For(string roleKey, IReadOnlyList<Skill> custom)
     {
         var core = CoreSkills.For(roleKey);
-        if (core is null)
-        {
-            return custom;
-        }
-
-        return [new Skill(core.Id, core.Instructions), .. custom.Where(skill => !string.Equals(skill.Id, core.Id, StringComparison.OrdinalIgnoreCase))];
+        return
+        [
+            .. core.Select(skill => new Skill(skill.Id, skill.Instructions)),
+            .. custom.Where(skill => !core.Any(item => string.Equals(item.Id, skill.Id, StringComparison.OrdinalIgnoreCase))),
+        ];
     }
 }
 

@@ -75,8 +75,9 @@ describe("custom skill assignment", () => {
     expect(teamProblems([{ ...verifier, skills: [] }], [claude], [])).toEqual([]);
   });
 
-  it("names the core only for the verifier role", () => {
-    expect(coreSkillsFor("verifier").map((skill) => skill.id)).toEqual(["verifier-core"]);
-    expect(coreSkillsFor("analyst")).toEqual([]);
+  it("names the shared core for every role and the role core where one exists", () => {
+    expect(coreSkillsFor("verifier").map((skill) => skill.id)).toEqual(["team-communication", "verifier-core"]);
+    expect(coreSkillsFor("analyst").map((skill) => skill.id)).toEqual(["team-communication"]);
+    expect(coreSkillsFor("team-lead").map((skill) => skill.id)).toEqual(["team-communication"]);
   });
 });

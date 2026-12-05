@@ -69,6 +69,17 @@ agent questions when the stand-in is enabled.
 Read and edit the instructions each role uses. Every save keeps a version,
 and you can roll back.
 
+### Shared communication core
+
+Every role, including the Team Lead, receives `team-communication` (version
+`core-1`) once in every prompt: attempts, refinement, answers, guidance, and
+proposal evaluation. It sets the writing rules and the minimum content of a
+question, answer, handoff, finding, operator decision, and Team Lead advice.
+The effective skills of an agent are `shared + role core + custom`, with
+duplicates removed and core IDs reserved. Existing run records, custom skills,
+and version history are unchanged. The existing response schemas carry the
+participants, evidence, decisions, and next action.
+
 ### Verifier core and custom skills
 
 The Verifier role always receives the mandatory core `verifier-core`
