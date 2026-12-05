@@ -2,7 +2,20 @@ namespace TokyoWS.Api;
 
 internal sealed record FlowVersion(long Revision = 1, bool Feedback = true)
 {
-    public static FlowVersion Read(DataFiles files) => files.Read<FlowVersion>("flow", "active") ?? new FlowVersion();
+    public const string Schema = """
+        CREATE TABLE flow_versions (
+            revision INTEGER PRIMARY KEY,
+            feedback INTEGER NOT NULL,
+            saved_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+        """;
+
+    public static FlowVersion Read(StoreSession session) => session.Find(
+        "SELECT revision, feedback FROM flow_versions ORDER BY revision DESC LIMIT 1",
+        row => new FlowVersion(row.GetInt64(0), row.GetBoolean(1))) ?? new FlowVersion();
+
+    public void Save(StoreSession session) => session.Execute(
+        "INSERT INTO flow_versions (revision, feedback) VALUES ($revision, $feedback)",
+        ("$revision", Revision), ("$feedback", Feedback));
 }
 
 internal sealed record FlowEdit(long Revision, bool? Feedback);
@@ -12,21 +25,21 @@ internal static class FlowEditor
     public static void MapFlowEditor(this WebApplication app)
     {
         var flow = app.Feature("/api/flow", "Flow");
-        flow.MapGet("", (DataFiles files, WorkflowSamples samples) =>
-            files.Access(() => View(FlowVersion.Read(files), samples)));
+        flow.MapGet("", (WorkbenchStore store, WorkflowSamples samples) =>
+            store.Access(session => View(FlowVersion.Read(session), samples)));
         flow.MapPut("", Save);
     }
 
-    private static IResult Save(FlowEdit edit, DataFiles files, WorkflowSamples samples)
+    private static IResult Save(FlowEdit edit, WorkbenchStore store, WorkflowSamples samples)
     {
         if (edit.Feedback is not { } feedback)
         {
             return Results.BadRequest();
         }
 
-        return files.Access<IResult>(() =>
+        return store.Access<IResult>(session =>
         {
-            var current = FlowVersion.Read(files);
+            var current = FlowVersion.Read(session);
             if (current.Revision != edit.Revision)
             {
                 return Results.Conflict();
@@ -38,7 +51,7 @@ internal static class FlowEditor
             }
 
             var version = new FlowVersion(current.Revision + 1, feedback);
-            files.Save("flow", "active", version);
+            version.Save(session);
             return View(version, samples);
         });
     }

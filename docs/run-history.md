@@ -25,5 +25,4 @@ flowchart LR
 application-data directory for TokyoWS. Set the variable to the repo’s ignored
 `data/` folder to keep the playground state together. A failed disk write
 returns a retryable error without publishing a partial write.
-Storage moves from JSON snapshots to SQLite, as recorded in the
-[architecture decisions](architecture.md).
+Runs, timelines, and decisions are stored in SQLite. See [local storage](storage.md).

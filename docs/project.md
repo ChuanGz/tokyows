@@ -14,6 +14,7 @@
 | Flow | Inspect ordered stages and activate a new revision for future runs. | [Flow design](workbench.md#flow) |
 | Home dashboard | See pending approvals, completed runs, and stops from recent activity. | [Home flow](workbench.md#home) |
 | Run history and evidence | Reopen stable run timelines and resume pending work after restart. | [History flow](run-history.md) |
+| Local storage | Keep runs, evidence, decisions, and configuration revisions related and durable. | [Storage flow](storage.md) |
 | Workflow playground | Review the plan and see each completed stage, a stopped run, or final feedback. | [UI and API flow](workflow-playground.md) |
 
 ## Tech stack
@@ -31,7 +32,7 @@
 | Growth | C# and React | C# proposal decisions and a React review screen. |
 | Flow definitions | C# validation and local versions | Pin the active revision when starting a run. |
 | Dashboard projection | C# read model and React | Summarize the same stored runs used by the history page. |
-| Local storage | SQLite | Relational, durable state for runs, evidence, and versions. JSON snapshots remain until each feature moves. |
+| Local storage | SQLite through Microsoft.Data.Sqlite | Relational, durable state for runs, evidence, decisions, and revisions. |
 | Workflow API | ASP.NET Core | Expose feature availability and keep approval and evidence together in one atomic write. |
 | Frontend | React, TypeScript, and Vite | Run a same-origin work item and timeline UI with server-controlled decisions. |
 | UI tests | Vitest, jsdom, and Testing Library | Simulate healthy, disabled, stale, and failed requests and inspect rendered outcomes. |
@@ -47,7 +48,8 @@
 | Growth API | Preview | Save a proposal by attempt and record a human decision. |
 | Flow API | Preview | Read stage order and save feedback changes with an expected revision. |
 | Home API | Preview | Group recent runs into actionable states and link to the timeline. |
-| Local run storage | JSON snapshots, preview; SQLite selected as the replacement | Preserve run evidence and decisions across restarts. The SQLite package row is added with the change that references it. |
+| Local storage schema | Migration 1, preview | Runs, timelines, decisions, Team, Pool, Flow, and Growth tables. JSON snapshots from earlier previews are not imported. |
+| Microsoft.Data.Sqlite | 10.0.15 | Same release line as the ASP.NET Core test host. Resolves SQLitePCLRaw 2.1.13 with the bundled SQLite library. MIT and Apache-2.0 licenses, and SQLite is public domain. The locked restore NuGet audit reports no advisories. |
 | Workflow playground API | Preview | Start, read, and decide on a fixture-backed workflow run. |
 | Three.js and types | 0.187.0 | Reuse the source renderer for camera and scene geometry. [MIT license](../src/web/public/licenses/three.html). |
 | .NET | SDK 10.0.404; target net10.0 | Matches the source runtime family. Build uses a patch-compatible SDK. |

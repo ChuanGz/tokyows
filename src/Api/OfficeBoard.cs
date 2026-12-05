@@ -6,10 +6,10 @@ internal static class OfficeBoard
 {
     public static void MapOfficeBoard(this WebApplication app)
     {
-        app.Feature("/api/office", "Office").MapGet("", (WorkflowRuns runs, DataFiles files) =>
+        app.Feature("/api/office", "Office").MapGet("", (WorkflowRuns runs, WorkbenchStore store) =>
         {
             var recent = runs.Recent(12);
-            var team = files.Access(() => TeamRoster.Read(files));
+            var team = store.Access(TeamRoster.Read);
             return Results.Ok(new
             {
                 stations = team.Seats.Select(seat => Describe(seat, recent)),

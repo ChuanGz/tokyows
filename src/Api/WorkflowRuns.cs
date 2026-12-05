@@ -11,14 +11,12 @@ internal sealed record RunRecord(Guid Id, Sample Sample, DateTimeOffset UpdatedA
     public RunView View() => new(Id, Sample.Project, Sample.Title, UpdatedAt, Report, Timeline);
 }
 
-internal sealed class WorkflowRuns(DataFiles files, TimeProvider clock, IConfiguration configuration)
+internal sealed class WorkflowRuns(WorkbenchStore store, TimeProvider clock, IConfiguration configuration)
 {
-    private const string Area = "runs";
-
-    public RunView? Start(Sample sample) => files.Access<RunView?>(() =>
+    public RunView? Start(Sample sample) => store.Access<RunView?>(session =>
     {
         var routed = WorkbenchFeatures.Enabled(configuration, "Pool");
-        var route = routed ? PoolCatalog.Read(files).Select() : null;
+        var route = routed ? PoolCatalog.Read(session).Select() : null;
         if (routed && route is null)
         {
             return null;
@@ -26,28 +24,27 @@ internal sealed class WorkflowRuns(DataFiles files, TimeProvider clock, IConfigu
 
         var id = Guid.NewGuid();
         var at = clock.GetUtcNow();
-        var version = FlowVersion.Read(files);
+        var version = FlowVersion.Read(session);
         var run = sample.BuildFlow(version.Feedback).Start();
         var events = new List<RunEvent>();
         Append(events, at, "started", "Run started", route is null ? sample.Request : $"{sample.Request} Route: {route.Label}.");
         AppendStages(events, run.Report, 0, at);
 
         var record = new RunRecord(id, sample, at, run.Report, new Dictionary<string, bool>(StringComparer.Ordinal), events.ToArray(), version.Feedback);
-        files.Save(Area, id.ToString("N"), record);
+        RunRows.Insert(session, record);
         return record.View();
     });
 
     public RunView? Find(Guid id) =>
-        files.Access(() => files.Read<RunRecord>(Area, id.ToString("N"))?.View());
+        store.Access(session => RunRows.Load(session, id)?.View());
 
     public IReadOnlyList<RunView> Recent(int limit = 50) =>
-        files.Access(() => files.List<RunRecord>(Area, limit).Select(record => record.View()).ToArray());
+        store.Access(session => RunRows.Recent(session, limit).Select(record => record.View()).ToArray());
 
     public (RunView? View, bool Conflict) Decide(Guid id, string gate, bool approved) =>
-        files.Access<(RunView?, bool)>(() =>
+        store.Access<(RunView?, bool)>(session =>
         {
-            var key = id.ToString("N");
-            var record = files.Read<RunRecord>(Area, key);
+            var record = RunRows.Load(session, id);
             if (record is null)
             {
                 return (null, false);
@@ -72,7 +69,7 @@ internal sealed class WorkflowRuns(DataFiles files, TimeProvider clock, IConfigu
             record.Decisions.Add(gate, approved);
 
             var updated = record with { UpdatedAt = at, Report = report, Timeline = events.ToArray() };
-            files.Save(Area, key, updated);
+            RunRows.Decide(session, updated, record.Timeline.Length, gate, approved);
             return (updated.View(), false);
         });
 

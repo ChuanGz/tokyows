@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 using TokyoWS.Api;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddSingleton<DataFiles>();
+builder.Services.AddSingleton<WorkbenchStore>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(WorkflowSamples.Load());
 builder.Services.AddSingleton<WorkflowRuns>();
