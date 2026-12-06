@@ -243,8 +243,8 @@ internal sealed partial class PromptBuilder : IPromptBuilder
     {
         var stageFields = kind switch
         {
-            OutputKind.Analysis => "Ground requirements in the synced knowledge base first and treat raw ticket text as unverified input. Never promote unapproved assumptions or contradictions into \"criteria\"—raise \"needs_decision\" for team sign-off, summarizing tangled rules with formal logic or mathematical notation where helpful. Fill \"criteria\" with testable acceptance criteria (required when completed) and \"handoff\" for the Architect. Optionally set \"recommendedPath\" (\"early_exit\" when already done/duplicate/config-or-Q&A-only, \"test_only\" when no dev is needed, \"blocked_early\" when a critical impact/blocker prevents proceeding, otherwise \"standard\") and \"routeReason\".",
-            OutputKind.Design => "Fill \"affectedAreas\" (backend, frontend, or both) and \"interfaceReference\" when both are affected. Put the design in \"output\". Fill \"handoff\" for the Engineers.",
+            OutputKind.Analysis => "Fill \"criteria\" with testable acceptance criteria (required when completed) and \"handoff\" for the Architect. A rule no source settles is a \"needs_decision\", not a criterion. Optionally set \"recommendedPath\" (\"early_exit\", \"test_only\", \"blocked_early\", or \"standard\") and \"routeReason\".",
+            OutputKind.Design => "Fill \"affectedAreas\" (backend, frontend, or both), \"plannedFiles\" with the working-copy paths you expect to change (a path ending in / covers a folder), and \"interfaceReference\" when both areas are affected. Put the design in \"output\". Fill \"handoff\" for the Engineers.",
             OutputKind.Implementation => "Make the change in the working copy. Put the change summary in \"output\". Fill \"handoff\" for the Verifier.",
             OutputKind.Verification => "Fill \"criterionResults\" with exactly one entry per acceptance criterion. Add a blocking finding with \"rootStage\" for every failed criterion.",
             OutputKind.Review => "Fill \"findings\" and set \"readyForCompletion\".",

@@ -16,7 +16,7 @@ function providerProblems(agent: AgentProfile, providers: PoolProvider[]): strin
   return problems;
 }
 
-const coreVersion = "core-1";
+const coreVersion = "core-2";
 const roleCores: Record<string, string> = { verifier: "verifier-core", analyst: "analyst-core", architect: "architect-core", "backend-engineer": "backend-core", "frontend-engineer": "frontend-core", reviewer: "reviewer-core" };
 
 export function coreSkillsFor(roleKey: string): { id: string; version: string }[] {

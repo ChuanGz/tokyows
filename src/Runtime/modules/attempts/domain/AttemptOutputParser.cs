@@ -83,6 +83,7 @@ internal static class AttemptOutputParser
             },
             Blank(output.RouteReason))
         {
+            PlannedFiles = Clean(output.PlannedFiles).Select(path => path.Replace('\\', '/')).Distinct(StringComparer.Ordinal).ToList(),
             PermissionNeeds = (output.PermissionRequests ?? [])
                 .Where(item => item.Kind is PermissionKinds.Command or PermissionKinds.Directory && !string.IsNullOrWhiteSpace(item.Value))
                 .Select(item => new PermissionNeed(item.Kind!, item.Value!.Trim(), Blank(item.Reason) ?? "No reason given."))
@@ -119,7 +120,8 @@ internal static class AttemptOutputParser
         List<EvidenceOutput>? Evidence,
         string? RecommendedPath = null,
         string? RouteReason = null,
-        List<PermissionRequestOutput>? PermissionRequests = null);
+        List<PermissionRequestOutput>? PermissionRequests = null,
+        List<string>? PlannedFiles = null);
 
     private sealed record PermissionRequestOutput(string? Kind, string? Value, string? Reason);
 

@@ -16,7 +16,7 @@
 | Flow | Edit stages and gates and keep each revision. | `Features__Flow`, [flow](workbench.md#flow) |
 | Knowledge | Search workspace knowledge, team lessons, and Team Lead cards. | `Features__Knowledge`, [flow](workbench.md#knowledge) |
 | Team | Set each agent’s name, role, provider, model, and effort. | `Features__Team`, [flow](workbench.md#team) |
-| Skills | Edit and roll back role instructions. The Verifier always receives a mandatory Playwright E2E core, and operators attach custom skills in Team. | `Features__Skills`, [flow](workbench.md#skills) |
+| Skills | Edit and roll back role instructions. Every role keeps a short mandatory core, the engine notes changes outside the planned files and evidence for missing files, and operators attach custom skills in Team. | `Features__Skills`, [flow](workbench.md#skills) |
 | Work | Browse sprints, refine items, and plan drops. | `Features__Work`, [flow](workbench.md#work) |
 | Connect | Check integrations and edit domain rules. | `Features__Connect`, [flow](workbench.md#connect) |
 | Growth | Turn run signals into reviewed improvements. | `Features__Growth`, [flow](workbench.md#growth) |

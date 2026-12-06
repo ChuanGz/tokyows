@@ -27,7 +27,7 @@ These principles guide the Team Lead when advising the team.
 
 ## Runtime and permission troubleshooting
 
-- **Shell denied in `dontAsk` mode:** an Agent with `workspace-write` or `workspace-run` needs the commands it runs on its allowed list. Chained commands such as `cd ... && ...` do not match a single-command prefix.
+- **Shell denied in `dontAsk` mode:** an Agent runs only its allowed commands and the ones the operator granted. A refused command becomes a permission request on the Run page. Chained commands such as `cd ... && ...` never match and cannot be granted.
 - **Direct checkout errors:** `DirectCheckout` requires the repository path to be the root of one Git working tree with a clean status. Register each repository separately and commit or stash local changes first.
 - **Team Lead memory validation:** saving the team requires every listed memory file to exist inside the workspace.
 - **First pass and token efficiency:** follow `execution-efficiency-guide.md`.

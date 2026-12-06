@@ -99,50 +99,35 @@ agent questions when the stand-in is enabled.
 Read and edit the instructions each role uses. Every save keeps a version,
 and you can roll back.
 
-### Shared communication core
+### Role cores
 
-Every role, including the Team Lead, receives `team-communication` (version
-`core-1`) once in every prompt: attempts, refinement, answers, guidance, and
-proposal evaluation. It sets the writing rules and the minimum content of a
-question, answer, handoff, finding, operator decision, and Team Lead advice.
+Each core is versioned in code (`core-2`) and states only what an agent would
+otherwise get wrong. The model already knows how to analyze, design, code, and
+test, so a core never restates general practice or the response schema.
+
+| Core | Role | What it holds |
+| --- | --- | --- |
+| `team-communication` | Every role, including the Team Lead | Lead with the answer, keep the facts that change the action, and cite only real run evidence. |
+| `analyst-core` | Analyst | Treat the ticket as unverified, write checkable criteria, and ask the operator when an undefined rule such as `total = 0` changes the outcome. |
+| `architect-core` | Architect | Follow existing patterns, list `plannedFiles`, publish one versioned contract to both engineers, and map each criterion to a check. |
+| `backend-core`, `frontend-core` | Engineers | Stay within the planned files or say why, run the allowed build and tests, and prove persistence with a real store or cover the UI states. |
+| `reviewer-core` | Reviewer | Stay read-only, locate every finding, and flag evidence a later edit invalidated. |
+| `verifier-core` | Verifier | One result per criterion from evidence produced in the attempt. Playwright only when the change affects a browser flow. A missing service or command fails the criterion or becomes a permission request. |
+
 The effective skills of an agent are `shared + role core + custom`, with
-duplicates removed and core IDs reserved. Existing run records, custom skills,
-and version history are unchanged. The existing response schemas carry the
-participants, evidence, decisions, and next action.
+duplicates removed and core IDs reserved. A core belongs to the role, so any
+agent assigned to it receives it. It is applied when skills are resolved and
+again when the prompt is built. A custom skill with a core ID, an empty skill
+list, a replaced list, or another team file cannot remove or override it.
 
-### Analyst and Architect cores
+The Workflow Engine also checks the work itself and records non-blocking
+findings for the Reviewer and the operator:
 
-Ren always receives `analyst-core` and Rei always receives `architect-core`
-(version `core-1`). The Analyst verifies claims against knowledge and source,
-preserves thresholds and exceptions, and raises a sourced operator question
-when an unresolved rule such as `total = 0` changes the outcome. The Architect
-carries each approved decision into one versioned shared contract that both
-engineers receive, maps every criterion to an owner and a check, and returns an
-unsatisfiable criterion to Analyze. Permissions, response schemas, short paths,
-custom skill assignments, and run evidence are unchanged.
-
-### Implementation and review cores
-
-Kai receives `backend-core`, Aoi `frontend-core`, and Rin `reviewer-core`
-(version `core-1`). Engineers read the scope, criteria, source, and shared
-contract, make the smallest complete change, record hypothesis, check, result,
-and next action when blocked, and hand off exact check results and gaps. Kai
-checks validation, authorization, errors, retries, concurrency, and existing
-data, and uses storage evidence for persistence claims. Aoi covers loading,
-empty, error, retry, and validation states, cleanup, accessibility, and stale
-views, and gives the Verifier reproducible flows. Rin stays read-only, gives
-each finding a location, trigger, impact, evidence, severity, and root stage,
-and flags unsupported claims and verification invalidated by a later edit.
-
-### Verifier core and custom skills
-
-The Verifier role always receives the mandatory core `verifier-core`
-(version `core-1`): Playwright E2E verification of the important user flows,
-tests with demonstrable value, change impact and test selection, and root
-cause routing. The core belongs to the role, so any agent assigned as Verifier
-receives it. It is applied when skills are resolved and again when the prompt
-is built. A custom skill with the ID `verifier-core`, an empty skill list, a
-replaced list, or another team file cannot remove or override it.
+- An implementation that changes files outside the design's `plannedFiles`.
+  A planned path ending in `/` covers a folder, and a design without planned
+  files is not checked.
+- Implementation, verification, or review evidence that cites a working-copy
+  file that does not exist.
 
 Custom skills are independent. Put a `<id>.md` file in the skills directory
 or create the skill on the Skills screen, then name it in the Team screen's
@@ -153,9 +138,8 @@ duplicates are dropped. Names missing from the library are listed under the
 field and block saving. Removing a name excludes its content from the next run
 and keeps the core and the remaining skills.
 
-A run pins the custom skill versions when it starts. The core is versioned in
-code. Each Verifier attempt records the core version label with its skill
-snapshot. A workspace or profile that lists only `verify`, or no custom skills,
+A run pins the custom skill versions when it starts. Each attempt records the
+core version label with its skill snapshot. A workspace or profile that lists only `verify`, or no custom skills,
 keeps working and receives the core on its next Verifier attempt.
 
 ## Work
