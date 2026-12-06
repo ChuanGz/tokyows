@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Repository checks | Developers and AI agents can contribute from forks; security, quality, SonarCloud analysis, and maintainer scoring protect publication. | [Contribution flow](../CONTRIBUTING.md), [maintainer guide](maintainers.md) |
 | Workflow engine | Run work items through flow stages with agents, gates, retries, and evidence. | [Architecture](architecture.md) |
-| Agent runtime | Run agent attempts through the CLI found on the machine, inside a sandbox with build and test tools. | [Model defaults](configuration.md#model-defaults) |
+| Agent runtime | Run agent attempts through the CLI found on the machine, inside a sandbox with build and test tools. A Claude agent runs only its role's allowed commands and never loads settings or hooks from the checked-out repository. Tickets, documents, and code reach every agent as framed data, not instructions. | [Model defaults](configuration.md#model-defaults) |
 | Projects | Create or open a project, link its repositories, and choose offline or online work items. Project data stays in the project folder. | [Projects](configuration.md#projects) |
 | Connectors | Read local, GitHub, or Jira work items, create GitHub issues from local items, branch and commit in repositories, and notify Webex. | [Project settings](configuration.md#project-settings) |
 | Demo mode | Watch a Goal Tracker sprint with questions, decisions, guidance, rework, lessons, and Growth proposals, then decide the last run yourself. | `Workspace__Demo`, [sprint demo](demo-sprint.md) |

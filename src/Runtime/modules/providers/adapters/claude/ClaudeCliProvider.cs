@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Text.Json;
 using TokyoWS.Runtime.Contract;
 using TokyoWS.Runtime.Kernel;
@@ -44,7 +45,7 @@ internal sealed class ClaudeCliProvider(IProcessRunner processes, ISandbox sandb
             "--effort", modelCall.Effort,
             "--no-session-persistence",
             "--strict-mcp-config",
-            "--setting-sources", "project,local",
+            "--setting-sources", string.Empty,
             "--permission-mode", "dontAsk",
             "--json-schema", modelCall.OutputSchemaJson,
             "--allowedTools", string.Join(',', AllowedTools(modelCall.Access, modelCall.AllowedCommands)),
@@ -64,9 +65,7 @@ internal sealed class ClaudeCliProvider(IProcessRunner processes, ISandbox sandb
 
         if (access is AccessMode.WorkspaceWrite or AccessMode.WorkspaceRun)
         {
-            tools.Add("Bash");
-            tools.Add("PowerShell");
-            foreach (var command in allowedCommands)
+            foreach (var command in allowedCommands.Select(command => command.Trim()).Where(IsPlainCommand))
             {
                 tools.Add($"Bash({command}:*)");
                 tools.Add($"PowerShell({command}:*)");
@@ -75,6 +74,11 @@ internal sealed class ClaudeCliProvider(IProcessRunner processes, ISandbox sandb
 
         return tools;
     }
+
+    internal static bool IsPlainCommand(string command) =>
+        command.Length > 0 && command.AsSpan().IndexOfAny(ShellOperators) < 0 && !command.Contains("$(", StringComparison.Ordinal);
+
+    private static readonly SearchValues<char> ShellOperators = SearchValues.Create("&|;`<>()\n\r");
 
     internal static ModelResponse Parse(ModelCall modelCall, string stdout, string stderr, TimeSpan duration)
     {

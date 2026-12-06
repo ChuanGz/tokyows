@@ -102,7 +102,7 @@ the Team view; TokyoWS saves it as a new version in `project.db`.
 | `Project__Root` | The current project in `projects.json` | Opens this project folder at start. |
 | `Workspace__Demo` | `false` | Opens the DEMO project with scripted replies and replays the [Goal Tracker sprint](demo-sprint.md). |
 | `Workspace__Workers` | `2` | Number of background job workers. `0` disables them. |
-| `Workspace__Operator__Name`, `__Role`, `__Token` | Empty, `Operator`, none | Who appears as the operator. With a token, approve, reject, and decide requests need the same value in the `X-TokyoWS-Operator-Token` header. |
+| `Workspace__Operator__Name`, `__Role`, `__Token` | Empty, `Operator`, none | Who appears as the operator. With a token, every `POST`, `PUT`, and `DELETE` under `/api` needs the same value in the `X-TokyoWS-Operator-Token` header. The workbench sends the value saved in the browser's `tokyows.operatorToken` local storage key. Requests addressed to a host other than `localhost` or a loopback address, and state changes from another site's origin, are always refused. |
 | `StandIn__Enabled`, `__Provider`, `__Model`, `__Effort`, `__Apply`, `__AllowDecisionAutoApply` | Off | Lets a Team Lead stand-in answer agent questions from the Team Lead guidance. |
 | `Runtime__AttemptTimeoutMinutes` | `40` | Stops an agent attempt that runs longer. |
 | `Runtime__QuotaCommands__<provider>__0` | None | Command that reports remaining provider quota for the Pool view. |

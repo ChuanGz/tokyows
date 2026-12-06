@@ -159,11 +159,61 @@ public sealed class ProjectSetupTests : IDisposable
         Assert.Equal(0, process.ExitCode);
     }
 
-    private WebApplicationFactory<Program> Start(string? project = null)
+    [Fact]
+    public async Task RequestsAddressedToAnotherHostAreRefused()
+    {
+        using var factory = Start();
+        using var client = factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/projects");
+        request.Headers.Host = "attacker.example";
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.MisdirectedRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CrossSiteRequestsCannotChangeState()
+    {
+        using var factory = Start();
+        using var client = factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/projects") { Content = JsonContent.Create(new { key = "ecom", name = "Commerce" }) };
+        request.Headers.Add("Origin", "https://attacker.example");
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.False(Directory.Exists(Path.Combine(folder, "ECOM")));
+    }
+
+    [Fact]
+    public async Task AConfiguredOperatorTokenGuardsEveryChange()
+    {
+        using var factory = Start(operatorToken: "s3cret");
+        using var client = factory.CreateClient();
+
+        using var missing = await client.PostAsJsonAsync("/api/projects", new { key = "e", name = "Commerce" });
+        using var read = await client.GetAsync("/api/projects");
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/projects") { Content = JsonContent.Create(new { key = "e", name = "Commerce" }) };
+        request.Headers.Add("X-TokyoWS-Operator-Token", "s3cret");
+        request.Headers.Add("Origin", "http://127.0.0.1:5173");
+        using var reachesTheEndpoint = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, missing.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, read.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, reachesTheEndpoint.StatusCode);
+    }
+
+    private WebApplicationFactory<Program> Start(string? project = null, string? operatorToken = null)
     {
         var factory = new WebApplicationFactory<Program>();
         return factory.WithWebHostBuilder(builder =>
         {
+            if (operatorToken is not null)
+            {
+                builder.UseSetting("Workspace:Operator:Token", operatorToken);
+            }
+
             builder.UseSetting("Data:Directory", Data);
             builder.UseSetting("Projects:Parent", folder);
             builder.UseSetting("Workspace:Workers", "0");
