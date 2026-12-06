@@ -1,3 +1,4 @@
 #!/bin/sh
 set -eu
+./scripts/check-public identity
 ./scripts/check-public staged
