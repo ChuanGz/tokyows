@@ -9,11 +9,10 @@ namespace TokyoWS.Runtime.Modules.Profiles.Domain;
 
 internal static class TeamFile
 {
-    public static (string TeamVersion, IReadOnlyList<AgentProfile> Agents) Load(string path)
+    public static (string TeamVersion, IReadOnlyList<AgentProfile> Agents) Parse(string json)
     {
-        var json = File.ReadAllText(path);
         var document = JsonSerializer.Deserialize<TeamDocument>(json, RuntimeJson.Options)
-            ?? throw new InvalidOperationException($"Team file '{path}' is empty.");
+            ?? throw new InvalidOperationException("The team definition is empty.");
 
         var agents = new List<AgentProfile>();
         foreach (var agent in document.Agents ?? [])
@@ -41,14 +40,14 @@ internal static class TeamFile
     }
 
     private static string Require(string? value, string field) =>
-        string.IsNullOrWhiteSpace(value) ? throw new InvalidOperationException($"Team file: an Agent is missing '{field}'.") : value;
+        string.IsNullOrWhiteSpace(value) ? throw new InvalidOperationException($"Team definition: an Agent is missing '{field}'.") : value;
 
     private static AccessMode ParseMode(string? mode) => mode switch
     {
         null or "read-only" => AccessMode.ReadOnly,
         "workspace-run" => AccessMode.WorkspaceRun,
         "workspace-write" => AccessMode.WorkspaceWrite,
-        _ => throw new InvalidOperationException($"Team file: unknown permission mode '{mode}'."),
+        _ => throw new InvalidOperationException($"Team definition: unknown permission mode '{mode}'."),
     };
 
     private sealed record TeamDocument(string? Version, List<AgentDocument>? Agents);

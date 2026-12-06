@@ -4,9 +4,9 @@ public sealed class RuntimeOptions
 {
     public required string RootDirectory { get; init; }
 
-    public required string TeamFile { get; init; }
+    public required string TeamJson { get; init; }
 
-    public required string SkillsDirectory { get; init; }
+    public IReadOnlyDictionary<string, string> Skills { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
 
     public required string ScratchDirectory { get; init; }
 

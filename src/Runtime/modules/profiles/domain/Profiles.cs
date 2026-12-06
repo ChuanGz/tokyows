@@ -11,7 +11,7 @@ internal sealed class Profiles : IProfiles
     public Profiles(RuntimeOptions options)
     {
         this.options = options;
-        (TeamVersion, All) = TeamFile.Load(options.TeamFile);
+        (TeamVersion, All) = TeamFile.Parse(options.TeamJson);
         if (options.UseScriptedProfiles)
         {
             All = All.Select(agent => agent with { Provider = "scripted", Model = "goal-tracker-demo", Tools = [] }).ToList();

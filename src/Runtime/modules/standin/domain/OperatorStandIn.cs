@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using TokyoWS.Runtime.Contract;
-using TokyoWS.Runtime.Host;
 using TokyoWS.Runtime.Kernel;
 using TokyoWS.Runtime.Modules.Metering.Contract;
 using TokyoWS.Runtime.Modules.Profiles.Contract;
@@ -10,10 +9,9 @@ using TokyoWS.Runtime.Modules.Providers.Contract;
 
 namespace TokyoWS.Runtime.Modules.StandIn.Domain;
 
-internal sealed class OperatorStandIn(RuntimeOptions options, IModelGateway models, IMetering metering) : IOperatorStandIn
+internal sealed class OperatorStandIn(IModelGateway models, IMetering metering) : IOperatorStandIn
 {
     public const string ScriptKey = "operator/stand-in";
-    private const string TeamLeadPackFolder = "config/team-lead";
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(10);
 
     private const string Schema = """
@@ -76,7 +74,7 @@ internal sealed class OperatorStandIn(RuntimeOptions options, IModelGateway mode
             string.IsNullOrWhiteSpace(output.OperatorQuestion) ? null : output.OperatorQuestion.Trim());
     }
 
-    private string Prompt(StandInRequest request)
+    private static string Prompt(StandInRequest request)
     {
         var text = new StringBuilder();
         text.AppendLine("You are the operator stand-in for the TokyoWS team.");
@@ -87,17 +85,6 @@ internal sealed class OperatorStandIn(RuntimeOptions options, IModelGateway mode
         text.AppendLine("- Consult the configured knowledge base and cite the sources you use.");
         text.AppendLine("- Do not change any file and do not run commands. You only answer.");
         text.AppendLine();
-
-        var pack = Path.Combine(options.RootDirectory, TeamLeadPackFolder);
-        if (Directory.Exists(pack))
-        {
-            foreach (var file in Directory.EnumerateFiles(pack, "*.md").Order(StringComparer.Ordinal))
-            {
-                text.AppendLine(CultureInfo.InvariantCulture, $"# Team reference: {Path.GetFileName(file)}");
-                text.AppendLine(File.ReadAllText(file).Trim());
-                text.AppendLine();
-            }
-        }
 
         text.AppendLine(CultureInfo.InvariantCulture, $"# {(request.Kind == "decision" ? "Decision requested by an Agent" : "Alert that stopped the run")}");
         text.AppendLine(CultureInfo.InvariantCulture, $"Work item: {request.WorkItem}");

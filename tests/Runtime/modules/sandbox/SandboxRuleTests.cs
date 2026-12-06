@@ -18,8 +18,7 @@ public sealed class SandboxRuleTests
             var sandbox = new SandboxRules(new RuntimeOptions
             {
                 RootDirectory = root.FullName,
-                TeamFile = "",
-                SkillsDirectory = "",
+                TeamJson = "{}",
                 ScratchDirectory = data,
                 SandboxRoot = data,
                 DirectCheckoutPaths = [service],
