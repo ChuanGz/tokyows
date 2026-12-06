@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using TokyoWS.Connectors.Host;
+using TokyoWS.Connectors.Kernel;
 
 namespace TokyoWS.Connectors.GitHub.Client;
 
@@ -39,9 +40,15 @@ internal sealed class GitHubTokenSource(GitHubOptions options) : IGitHubTokenSou
 
     private static string? ReadGhToken()
     {
+        var gh = ExecutableLocator.Find("gh");
+        if (gh is null)
+        {
+            return null;
+        }
+
         var startInfo = new ProcessStartInfo
         {
-            FileName = "gh",
+            FileName = gh,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,

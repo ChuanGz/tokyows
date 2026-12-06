@@ -64,7 +64,13 @@ internal static class GitRepositories
 
     private static async Task<GitOutcome> RunAsync(string directory, TimeSpan timeout, CancellationToken cancellationToken, params string[] arguments)
     {
-        var start = new ProcessStartInfo("git")
+        var git = ExecutableLocator.Find("git");
+        if (git is null)
+        {
+            return new GitOutcome(false, string.Empty, "git was not found on PATH.");
+        }
+
+        var start = new ProcessStartInfo(git)
         {
             WorkingDirectory = directory,
             RedirectStandardOutput = true,
