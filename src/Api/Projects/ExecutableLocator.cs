@@ -1,6 +1,5 @@
 namespace TokyoWS.Api.Projects;
 
-/// <summary>Resolves a bare command name to an absolute path so a process never starts from a relative or working-directory lookup.</summary>
 internal static class ExecutableLocator
 {
     public static string? Find(string name) => Find(name, Environment.GetEnvironmentVariable("PATH"));
