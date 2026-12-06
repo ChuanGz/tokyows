@@ -179,6 +179,19 @@ internal sealed class FakeWorkspace(string root) : IWorkspace
     public Task<ConnectorResult<string>> GetChangesAsync(WorkspaceLease lease, CancellationToken cancellationToken) =>
         Task.FromResult(ConnectorResult.Ok<string>("diff --git a/Price.cs b/Price.cs\n+discount"));
 
+    public List<string> Snapshots { get; } = [];
+
+    public string? ChangesSinceSnapshot { get; set; }
+
+    public Task<ConnectorResult<string>> SnapshotAsync(WorkspaceLease lease, string name, CancellationToken cancellationToken)
+    {
+        Snapshots.Add(name);
+        return Task.FromResult(ConnectorResult.Ok<string>($"snap-{Snapshots.Count}"));
+    }
+
+    public Task<ConnectorResult<string>> GetChangesSinceAsync(WorkspaceLease lease, string revision, CancellationToken cancellationToken) =>
+        Task.FromResult(ConnectorResult.Ok<string>(ChangesSinceSnapshot ?? string.Empty));
+
     public List<(WorkspaceLease Lease, string Message)> Commits { get; } = [];
 
     public Task<ConnectorResult<string?>> CommitAsync(WorkspaceLease lease, string message, CancellationToken cancellationToken)
