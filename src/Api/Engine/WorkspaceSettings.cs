@@ -1,4 +1,6 @@
+using System.Text.Json;
 using TokyoWS.Api.Engine.Defaults;
+using TokyoWS.Api.Projects;
 using TokyoWS.Connectors.Host;
 using TokyoWS.Engine.Infra;
 using TokyoWS.Runtime.Host;
@@ -12,64 +14,56 @@ internal sealed record WorkspaceSettings(
     string WorkspaceId,
     bool Demo,
     bool EngineEnabled,
-    DefaultFiles Defaults,
+    string RuntimeRoot,
     IntegrationsSection Integrations,
     EngineOptions Engine,
     RuntimeOptions Runtime,
     ConnectorsOptions Connectors)
 {
-    private static readonly string[] EngineFeatures = ["Home", "Runs", "Flow", "Knowledge", "Team", "Skills", "Work", "Connect", "Growth", "Pool", "Office", "Settings"];
+    public static readonly IReadOnlyList<string> EngineFeatures = ["Home", "Runs", "Flow", "Knowledge", "Team", "Skills", "Work", "Connect", "Growth", "Pool", "Office", "Settings"];
 
-    public static WorkspaceSettings Load(IConfiguration configuration)
+    public string TeamLeadDirectory => Path.Combine(RuntimeRoot, TeamLeadMemory.Folder);
+
+    public static WorkspaceSettings Load(IConfiguration configuration, BootState boot)
     {
-        var data = Path.GetFullPath(configuration["Data:Directory"]
-            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TokyoWS"));
-        var workspace = configuration.GetSection("Workspace");
-        var demo = workspace.GetValue("Demo", false);
-        var root = Path.GetFullPath(workspace["Root"] ?? Path.Combine(data, "workspace"));
-        var defaults = WorkspaceDefaults.Resolve(root, workspace, demo);
-        var engineEnabled = demo || EngineFeatures.Any(feature => WorkbenchFeatures.Enabled(configuration, feature));
-
-        var repositories = workspace.GetSection("Repositories").GetChildren()
-            .Select(section => Repository(section, root))
-            .Concat(defaults.Repositories)
+        var project = boot.Project;
+        var key = project?.Project.Key ?? "SETUP";
+        var root = project?.Project.Root ?? boot.DataDirectory;
+        var runtimeRoot = boot.Demo ? Path.Combine(root, "runtime") : ProjectLayout.RuntimeRoot(key);
+        var engineEnabled = project is not null && EngineFeatures.Any(feature => WorkbenchFeatures.Enabled(configuration, feature, projectOpen: true));
+        var (provider, model) = boot.Demo ? ("scripted", "goal-tracker-demo") : WorkspaceDefaults.Detect();
+        var repositories = (project?.Repositories ?? [])
+            .Select(repository => new RepositoryOptions { Key = repository.Key, LocalPath = repository.Path, DirectCheckout = repository.Direct, DefaultBranch = repository.DefaultBranch })
             .ToList();
         var integrations = new IntegrationsSection(
-            Platform(configuration, "Jira"),
-            Platform(configuration, "Confluence"),
-            Platform(configuration, "Bitbucket"),
-            Platform(configuration, "Webex"));
-        var workItems = workspace.GetSection("WorkItems");
-        var workItemRepository = workItems["Repository"] ?? defaults.WorkItemRepository;
+            Platform(project, WorkItemSettings.Jira),
+            Platform(project, "confluence"),
+            Platform(project, "bitbucket"),
+            Platform(project, "webex"));
+        var workspace = configuration.GetSection("Workspace");
         var standIn = configuration.GetSection("StandIn");
+        var workItems = project?.WorkItems;
+        var teamLead = Path.Combine(runtimeRoot, TeamLeadMemory.Folder);
 
         var engine = new EngineOptions
         {
-            DatabasePath = Path.Combine(data, "tokyows.db"),
-            FlowFile = Full(root, workspace["Flow"]) ?? defaults.FlowFile,
-            DomainRulesFile = Full(root, workspace["DomainRules"]),
+            DatabasePath = project?.Layout.Database ?? Path.Combine(runtimeRoot, "setup.db"),
+            FlowJson = DefaultFlow.Json,
             OperatorName = workspace["Operator:Name"] ?? string.Empty,
             OperatorRole = workspace["Operator:Role"] ?? "Operator",
-            RepositoryBySource = workItemRepository is null
-                ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-                : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["local"] = workItemRepository },
-            RepositoryByItem = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase)
-            {
-                ["local"] = workItems.GetSection("RepositoryByItem").GetChildren()
-                    .Where(child => child.Value is not null)
-                    .ToDictionary(child => child.Key, child => child.Value!, StringComparer.OrdinalIgnoreCase),
-            },
+            RepositoryBySource = workItems?.Repository is { } repository
+                ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { [workItems.Provider] = repository }
+                : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
             Workers = engineEnabled ? workspace.GetValue("Workers", 2) : 0,
             NotificationChannel = integrations.Webex.Enabled && !string.IsNullOrWhiteSpace(integrations.Webex.RoomId) ? integrations.Webex.RoomId : null,
-            ReportsDirectory = Path.Combine(root, "reports"),
             OperatorToken = workspace["Operator:Token"],
             StandIn = standIn.GetValue("Enabled", false)
                 ? new StandInOptions
                 {
-                    Provider = standIn["Provider"] ?? defaults.Provider,
-                    Model = standIn["Model"] ?? defaults.Model,
+                    Provider = standIn["Provider"] ?? provider,
+                    Model = standIn["Model"] ?? model,
                     Effort = standIn["Effort"] ?? "medium",
-                    KnowledgeDirectory = Full(root, standIn["KnowledgeDirectory"]) ?? Path.Combine(root, "team-lead"),
+                    KnowledgeDirectory = teamLead,
                     Apply = standIn.GetValue("Apply", true),
                     AllowDecisionAutoApply = standIn.GetValue("AllowDecisionAutoApply", false),
                 }
@@ -78,13 +72,13 @@ internal sealed record WorkspaceSettings(
 
         var runtime = new RuntimeOptions
         {
-            RootDirectory = root,
-            TeamFile = Full(root, workspace["Team"]) ?? defaults.TeamFile,
-            SkillsDirectory = Full(root, workspace["Skills"]) ?? defaults.SkillsDirectory,
-            ScratchDirectory = Path.Combine(data, "scratch"),
-            SandboxRoot = data,
-            DirectCheckoutPaths = repositories.Where(repository => repository.DirectCheckout).Select(repository => Path.TrimEndingDirectorySeparator(repository.LocalPath)).ToArray(),
-            UseScriptedProfiles = demo,
+            RootDirectory = runtimeRoot,
+            TeamJson = WorkspaceDefaults.Team(provider, model),
+            Skills = DefaultSkills.All,
+            ScratchDirectory = Path.Combine(runtimeRoot, "scratch"),
+            SandboxRoot = runtimeRoot,
+            DirectCheckoutPaths = repositories.Where(item => item.DirectCheckout).Select(item => Path.TrimEndingDirectorySeparator(Path.GetFullPath(item.LocalPath))).ToArray(),
+            UseScriptedProfiles = boot.Demo,
             CommandTimeout = TimeSpan.FromSeconds(configuration.GetValue("Sandbox:CommandTimeoutSeconds", 900)),
             AttemptTimeout = TimeSpan.FromMinutes(configuration.GetValue("Runtime:AttemptTimeoutMinutes", 40)),
             QuotaCommands = configuration.GetSection("Runtime:QuotaCommands").GetChildren()
@@ -94,45 +88,65 @@ internal sealed record WorkspaceSettings(
         var connectors = new ConnectorsOptions
         {
             RootDirectory = root,
-            WorkspacesDirectory = Path.Combine(data, "workspaces"),
+            WorkspacesDirectory = Path.Combine(runtimeRoot, "workspaces"),
             Repositories = repositories,
-            LocalWorkItemsDirectory = Full(root, workItems["Directory"]) ?? defaults.WorkItemsDirectory,
+            LocalWorkItemsDirectory = workItems is { Provider: WorkItemSettings.Files } ? workItems.Directory : null,
             Jira = integrations.Jira,
             Confluence = integrations.Confluence,
             Bitbucket = integrations.Bitbucket,
             Webex = integrations.Webex,
+            GitHub = GitHub(project),
         };
 
-        return new WorkspaceSettings(root, workspace["Id"] ?? "tokyows", demo, engineEnabled, defaults, integrations, engine, runtime, connectors);
+        return new WorkspaceSettings(root, key, boot.Demo, engineEnabled, runtimeRoot, integrations, engine, runtime, connectors);
     }
 
-    private static RepositoryOptions Repository(IConfigurationSection section, string root) => new()
+    private static PlatformOptions Platform(ProjectSnapshot? project, string name)
     {
-        Key = section["Key"] ?? throw new InvalidOperationException($"Workspace repository {section.Key} needs a Key."),
-        LocalPath = Full(root, section["LocalPath"]) ?? throw new InvalidOperationException($"Workspace repository {section.Key} needs a LocalPath."),
-        DirectCheckout = section.GetValue("DirectCheckout", false),
-        Members = section.GetSection("Members").GetChildren().Select(child => child.Value ?? string.Empty).Where(value => value.Length > 0).ToArray(),
-        BitbucketProject = section["BitbucketProject"],
-        BitbucketSlug = section["BitbucketSlug"],
-    };
+        if (project?.Integrations.GetValueOrDefault(name) is not { } integration)
+        {
+            return new PlatformOptions();
+        }
 
-    private static PlatformOptions Platform(IConfiguration configuration, string name)
-    {
-        var section = configuration.GetSection("Integrations:" + name);
+        var settings = integration.Settings;
         return new PlatformOptions
         {
-            Enabled = section.GetValue("Enabled", false),
-            BaseUrl = section["BaseUrl"] ?? string.Empty,
-            TokenEnv = section["TokenEnv"] ?? string.Empty,
-            PermittedOperations = Values(section.GetSection("PermittedOperations")),
-            Spaces = Values(section.GetSection("Spaces")),
-            RoomId = section["RoomId"],
+            Enabled = integration.Enabled,
+            BaseUrl = Text(settings, "baseUrl") ?? string.Empty,
+            TokenEnv = Text(settings, "tokenEnv") ?? string.Empty,
+            PermittedOperations = Values(settings, "permittedOperations"),
+            Spaces = Values(settings, "spaces"),
+            RoomId = Text(settings, "roomId"),
         };
     }
 
-    private static string[] Values(IConfigurationSection section) =>
-        section.GetChildren().Select(child => child.Value ?? string.Empty).Where(value => value.Length > 0).ToArray();
+    private static GitHubOptions GitHub(ProjectSnapshot? project)
+    {
+        if (project?.Integrations.GetValueOrDefault(WorkItemSettings.GitHub) is not { } integration)
+        {
+            return new GitHubOptions();
+        }
 
-    private static string? Full(string root, string? path) =>
-        string.IsNullOrWhiteSpace(path) ? null : Path.GetFullPath(Path.Combine(root, path));
+        var settings = integration.Settings;
+        return new GitHubOptions
+        {
+            Enabled = integration.Enabled,
+            Owner = Text(settings, "owner") ?? string.Empty,
+            Repository = Text(settings, "repository") ?? string.Empty,
+            TokenEnv = Text(settings, "tokenEnv") ?? string.Empty,
+            UseGhCli = !(settings.ValueKind == JsonValueKind.Object && settings.TryGetProperty("useGhCli", out var gh) && gh.ValueKind == JsonValueKind.False),
+            ApiBaseUrl = Text(settings, "apiBaseUrl") ?? "https://api.github.com",
+            Labels = Values(settings, "labels"),
+        };
+    }
+
+    internal static string? Text(JsonElement settings, string name) =>
+        settings.ValueKind == JsonValueKind.Object && settings.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString())
+            ? value.GetString()!.Trim()
+            : null;
+
+    internal static string[] Values(JsonElement settings, string name) =>
+        settings.ValueKind == JsonValueKind.Object && settings.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Array
+            ? value.EnumerateArray().Where(item => item.ValueKind == JsonValueKind.String).Select(item => item.GetString()!.Trim()).Where(item => item.Length > 0).ToArray()
+            : [];
 }
