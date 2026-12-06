@@ -7,6 +7,8 @@ public interface IWorkspace
     Task<ConnectorResult<WorkspaceLease>> PrepareAsync(string runId, string repositoryKey, string? workKey, CancellationToken cancellationToken);
 
     Task<ConnectorResult<string>> GetChangesAsync(WorkspaceLease lease, CancellationToken cancellationToken);
+
+    Task<ConnectorResult<string?>> CommitAsync(WorkspaceLease lease, string message, CancellationToken cancellationToken);
 }
 
 public enum WorkspaceOpenTarget
