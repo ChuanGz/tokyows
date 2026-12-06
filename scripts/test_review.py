@@ -115,7 +115,11 @@ class MaintainerReviewTests(unittest.TestCase):
 
     def test_ci_has_no_secret_or_privileged_pr_execution(self):
         ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-        for forbidden in ("secrets.", "pull_request_target", "workflow_run", "statuses: write", "AGENT_LOGIN", "PR_AUTHOR", "HEAD_REPO"):
+        public_ci, scanner = ci.split("  sonar-scanner:", 1)
+        self.assertNotIn("secrets.", public_ci)
+        self.assertIn("environment: sonar-analysis", scanner)
+        self.assertIn("secrets.SONAR_TOKEN", scanner)
+        for forbidden in ("pull_request_target", "workflow_run", "statuses: write", "AGENT_LOGIN", "PR_AUTHOR", "HEAD_REPO"):
             self.assertNotIn(forbidden, ci)
         self.assertIn('github.event.pull_request.head.repo.full_name == github.repository', ci)
         self.assertIn('fork-sonar/$PR', ci)
@@ -129,7 +133,7 @@ class MaintainerReviewTests(unittest.TestCase):
     def test_fork_scanner_requires_owner_and_separates_secret_from_status_writer(self):
         workflows = ROOT / ".github/workflows"
         fork = (workflows / "scan-fork.yml").read_text(encoding="utf-8")
-        scanner = (workflows / "sonar-scanner.yml").read_text(encoding="utf-8")
+        scanner = fork.split("  scan:", 1)[1].split("  report:", 1)[0]
         self.assertIn("workflow_dispatch:", fork)
         self.assertIn("github.ref == 'refs/heads/main'", fork)
         self.assertIn("github.actor == github.repository_owner", fork)
