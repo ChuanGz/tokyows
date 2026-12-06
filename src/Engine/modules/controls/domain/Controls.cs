@@ -10,6 +10,7 @@ using TokyoWS.Engine.Modules.Decisions.Contract;
 using TokyoWS.Engine.Modules.Escalations.Contract;
 using TokyoWS.Engine.Modules.Flows.Contract;
 using TokyoWS.Engine.Modules.Gates.Contract;
+using TokyoWS.Engine.Modules.Repositories.Contract;
 using TokyoWS.Engine.Modules.Runs.Contract;
 
 namespace TokyoWS.Engine.Modules.Controls.Domain;
@@ -25,6 +26,7 @@ internal sealed class Controls(
     IAgents agents,
     IEnumerable<IWorkItemSource> sources,
     IWorkspace workspace,
+    IRepositoryResolver repositories,
     EngineOptions options,
     IEventBus events) : IControls
 {
@@ -64,10 +66,10 @@ internal sealed class Controls(
             return ControlResult.Fail(item.Error!.Kind == ConnectorErrorKind.NotFound ? ControlErrorKind.NotFound : ControlErrorKind.Unavailable, $"The work item could not be read: {item.Error}");
         }
 
-        var repositoryKey = command.RepositoryKey ?? options.RepositoryFor(source.Source, item.Value!.Reference.Key);
-        if (repositoryKey is null)
+        var resolution = await repositories.ResolveAsync(item.Value!, command.RepositoryKey, cancellationToken);
+        if (resolution.RepositoryKey is not { } repositoryKey)
         {
-            return ControlResult.Fail(ControlErrorKind.Invalid, $"No repository is configured for work items from '{source.Source}'.");
+            return ControlResult.Fail(ControlErrorKind.Invalid, $"No repository could be chosen for {item.Value!.Reference.Key}: {resolution.Reason}");
         }
 
         var runId = Ids.New("run");
