@@ -56,12 +56,12 @@ After the replay, the Growth view shows three signals:
 
 | Step | Action |
 | --- | --- |
-| Start | `Workspace__Demo=true ./scripts/start-workbench` with an empty `Data__Directory`, then start the UI. |
+| Start | `Workspace__Demo=true ./scripts/start-workbench`, then start the UI. The demo opens the DEMO project in `data/demo`. |
 | Follow a rework | Open GOAL-3 or GOAL-6 in Runs and read the Timeline from top to bottom. |
 | Read the lessons | Open Knowledge, or the Lessons tab of GOAL-3 and GOAL-2. Search Knowledge for `round down`. |
 | Decide yourself | Open GOAL-4, approve or reject the design with a note, and watch the remaining stages run. |
 | Grow the team | Open Growth, approve and activate the Team Lead proposal, or roll back the active one. |
 
-The demo replays only on an empty engine database. To replay it, point
-`Data__Directory` to a new folder. Edit the scenario file to change the story.
+The demo replays only on an empty engine database. To replay it, delete
+`data/demo`. Edit the scenario file to change the story.
 Each reply follows the same output schema as a live Agent.

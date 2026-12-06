@@ -15,12 +15,14 @@ Settings. Agents work through the CLI found on your machine. Demo mode replays a
 between Agents, operator decisions, Team Lead guidance, rework, lessons, and
 Growth proposals.
 
-The [Agent Workflow Playground](docs/workflow-playground.md) replays analysis,
-plan review, implementation, verification, and feedback for synthetic work
-items, with durable [run history](docs/run-history.md).
+TokyoWS keeps no project data in its own folder. You create a project with a
+key such as `ECOM`, and TokyoWS creates a folder for it next to `tokyows` with
+one SQLite database. A project links one or more repositories, reads work
+items from Markdown files (offline) or from GitHub Issues or Jira (online), and
+agents work directly in your repositories on a `feature/<KEY>` branch.
 
 Start the API and frontend using [How to run](docs/project.md#how-to-run), and
-see [configuration](docs/configuration.md) for settings and feature flags.
+see [configuration](docs/configuration.md) for projects, settings, and feature flags.
 
 See [project tables](docs/project.md), [architecture](docs/architecture.md),
 [security reporting](SECURITY.md), and [maintainer setup](docs/maintainers.md).
