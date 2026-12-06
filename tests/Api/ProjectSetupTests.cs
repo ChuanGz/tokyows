@@ -115,18 +115,23 @@ public sealed class ProjectSetupTests : IDisposable
 
     public void Dispose()
     {
-        SqliteConnection.ClearAllPools();
-        if (!Directory.Exists(folder))
+        for (var attempt = 1; Directory.Exists(folder); attempt++)
         {
-            return;
-        }
+            SqliteConnection.ClearAllPools();
+            try
+            {
+                foreach (var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+                {
+                    File.SetAttributes(file, FileAttributes.Normal);
+                }
 
-        foreach (var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
-        {
-            File.SetAttributes(file, FileAttributes.Normal);
+                Directory.Delete(folder, recursive: true);
+            }
+            catch (Exception exception) when (attempt < 10 && exception is IOException or UnauthorizedAccessException)
+            {
+                Thread.Sleep(200);
+            }
         }
-
-        Directory.Delete(folder, recursive: true);
     }
 
     private async Task<string> CreateProjectAsync(string key)
