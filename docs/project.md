@@ -7,7 +7,8 @@
 | Repository checks | Developers and AI agents can contribute from forks; security, quality, SonarCloud analysis, and maintainer scoring protect publication. | [Contribution flow](../CONTRIBUTING.md), [maintainer guide](maintainers.md) |
 | Workflow engine | Run work items through flow stages with agents, gates, retries, and evidence. | [Architecture](architecture.md) |
 | Agent runtime | Run agent attempts through the CLI found on the machine, inside a sandbox with build and test tools. | [Model defaults](configuration.md#model-defaults) |
-| Connectors | Read local or Jira work items, prepare repository workspaces, and notify Webex. | [Settings](configuration.md#settings) |
+| Projects | Create or open a project, link its repositories, and choose offline or online work items. Project data stays in the project folder. | [Projects](configuration.md#projects) |
+| Connectors | Read local, GitHub, or Jira work items, create GitHub issues from local items, branch and commit in repositories, and notify Webex. | [Project settings](configuration.md#project-settings) |
 | Demo mode | Watch a Goal Tracker sprint with questions, decisions, guidance, rework, lessons, and Growth proposals, then decide the last run yourself. | `Workspace__Demo`, [sprint demo](demo-sprint.md) |
 | Team lessons | Operator decisions, rejected gates, and corrected advice become lessons that later runs and the Team Lead read. | `Features__Knowledge`, [learning loop](demo-sprint.md#learning-loop) |
 | Home | See stages, active agents, and what needs the operator first. | `Features__Home`, [flow](workbench.md#home) |
@@ -21,10 +22,8 @@
 | Growth | Turn run signals into reviewed improvements. | `Features__Growth`, [flow](workbench.md#growth) |
 | Pool | Choose providers and tiers and check quota. | `Features__Pool`, [flow](workbench.md#pool) |
 | Office 3D | Watch the agent team at their desks, with an accessible status list. | `Features__Office`, [flow](workbench.md#office-3d) |
-| Settings | Check tools, folders, agent CLIs, and integrations. | `Features__Settings`, [flow](workbench.md#settings) |
-| Workflow playground | Review the plan and see each completed stage, a stopped run, or final feedback. | `Features__WorkflowPlayground`, [UI and API flow](workflow-playground.md) |
-| Run history and evidence | Reopen stable playground timelines and resume pending work after restart. | `Features__RunHistory`, [history flow](run-history.md) |
-| Local storage | Keep engine and playground state related and durable. | [Storage flow](storage.md) |
+| Settings | Set up the project, and check tools, agent CLIs, and integrations. | `Features__Settings`, [flow](workbench.md#settings) |
+| Local storage | Keep each project's settings and state in one durable database. | [Storage flow](storage.md) |
 
 ## Tech stack
 
@@ -34,7 +33,6 @@
 | Repository | Git, Python 3, Gitleaks | Inspect Git objects and enforce the public file boundary. |
 | Code style | Roslyn syntax and ESLint | Reject C#, TypeScript, and React comments. Explain behavior and decisions in docs. |
 | Git object format | SHA-256 | Use the existing GitHub history. SourceLink metadata is disabled because the pinned SDK rejects its 64-character revisions. |
-| Workflow core | C# with no runtime package references | Run the playground independently of UI, providers, and storage. |
 | Engine | C# modules with contract, domain, and store folders | Keep each workflow rule with its own schema. Reach the runtime and connectors only through contracts. |
 | Agent runtime | C# process adapters for agent CLIs | Use the agent CLI the user already has, with a scripted provider for demo mode. |
 | Connectors | C# with HttpClient | Read work items and talk to platforms behind permitted operations. |
@@ -51,10 +49,9 @@
 | Component | Version | Reason |
 | --- | --- | --- |
 | Engine and workbench APIs | Preview | Runs, Flow, Team, Pool, Skills, Work, Connect, Growth, Knowledge, Home, and doctor endpoints. |
-| Built-in defaults | `builtin-1` | Team, flow, skills, Team Lead notes, and Goal Tracker work items written to a new workspace. |
-| Playground storage schema | Migration 1, preview | Runs, timelines, and decisions. Earlier Team, Pool, Flow, and Growth preview tables are not imported. |
+| Built-in defaults | `builtin-1` | Team, flow, skills, and Team Lead guidance saved to a new project's database. |
+| Project storage | Preview | `projects.json` registry and one `project.db` per project. |
 | Microsoft.Data.Sqlite | 10.0.15 | Same release line as the ASP.NET Core test host. Resolves SQLitePCLRaw 2.1.13 with the bundled SQLite library. MIT and Apache-2.0 licenses, and SQLite is public domain. The locked restore NuGet audit reports no advisories. |
-| Workflow playground API | Preview | Start, read, and decide on a fixture-backed workflow run. |
 | Three.js and types | 0.187.0 | Reuse the source renderer for camera and scene geometry. [MIT license](../src/web/public/licenses/three.html). |
 | .NET | SDK 10.0.404; target net10.0 | Matches the source runtime family. Build uses a patch-compatible SDK. |
 | Node | 22.23.5 | Supported Node 22 patch for the frontend toolchain. |
@@ -85,9 +82,8 @@
 | Verify source, comments, and build checks | `./scripts/verify` |
 | Verify the core workflow | `dotnet test --configuration Release` |
 | Start the local workbench API | `./scripts/start-workbench` |
-| Start it with the Goal Tracker sprint demo | `Workspace__Demo=true ./scripts/start-workbench` with an empty `Data__Directory` |
-| Start a sample run | `curl -fsS -X POST http://127.0.0.1:5080/api/playground/samples/status-label/runs` |
-| Approve its plan | `curl -fsS -H 'Content-Type: application/json' -d '{"gate":"plan","approved":true}' http://127.0.0.1:5080/api/playground/runs/<run-id>/decision` |
+| Create or open a project | Open the workbench; without a project it shows the Projects page. |
+| Start it with the Goal Tracker sprint demo | `Workspace__Demo=true ./scripts/start-workbench` after deleting `data/demo` |
 | Disable an individual feature | Set its documented flag, for example `Features__Office=false ./scripts/start-workbench`. |
 | Install and start the UI in a second terminal | `npm --prefix src/web ci && npm --prefix src/web run dev` |
 | Open the workbench | [http://127.0.0.1:5173](http://127.0.0.1:5173) |

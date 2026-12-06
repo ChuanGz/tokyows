@@ -1,10 +1,29 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { engine, newRequestId } from "../../../engine-client/client";
+import { projects } from "../../projects/api";
 import { Button, Notice } from "../../../ui/controls";
 
+const placeholders: Record<string, string> = { local: "ECOM-01", jira: "PROJECT-123", github: "ECOM-01" };
+
+function useProjectChoices() {
+  const [choices, setChoices] = useState<{ source: string; repositories: string[] }>();
+  useEffect(() => {
+    let active = true;
+    projects.settings().then(
+      (settings) => { if (active) setChoices({ source: settings.workItems.provider, repositories: settings.repositories.map((item) => item.key) }); },
+      () => { if (active) setChoices({ source: "local", repositories: [] }); },
+    );
+    return () => { active = false; };
+  }, []);
+  return choices;
+}
+
 export function StartRunForm({ onStarted }: { onStarted: (runId: string) => void }) {
-  const [source, setSource] = useState("local");
-  const [key, setKey] = useState("GOAL-1");
+  const choices = useProjectChoices();
+  const [picked, setSource] = useState<string>();
+  const [repository, setRepository] = useState("");
+  const [key, setKey] = useState("");
+  const source = picked ?? choices?.source ?? "local";
   const [requestId, setRequestId] = useState(newRequestId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -13,7 +32,7 @@ export function StartRunForm({ onStarted }: { onStarted: (runId: string) => void
     setBusy(true);
     setError(undefined);
     try {
-      const result = await engine.startRun(source, key.trim(), requestId);
+      const result = await engine.startRun(source, key.trim(), requestId, repository || null);
       if (result.succeeded && result.runId) {
         setRequestId(newRequestId());
         onStarted(result.runId);
@@ -38,10 +57,26 @@ export function StartRunForm({ onStarted }: { onStarted: (runId: string) => void
             setRequestId(newRequestId());
           }}
         >
-          <option value="local">Local work items</option>
+          <option value="local">Work item files</option>
+          <option value="github">GitHub Issues</option>
           <option value="jira">Jira</option>
         </select>
       </label>
+      {choices && choices.repositories.length > 1 && (
+        <label className="field">
+          Repository
+          <select
+            value={repository}
+            onChange={(event) => {
+              setRepository(event.target.value);
+              setRequestId(newRequestId());
+            }}
+          >
+            <option value="">Chosen by the agent</option>
+            {choices.repositories.map((item) => <option key={item} value={item}>{item}</option>)}
+          </select>
+        </label>
+      )}
       <label className="field">
         Work item key
         <input
@@ -50,12 +85,12 @@ export function StartRunForm({ onStarted }: { onStarted: (runId: string) => void
             setKey(event.target.value);
             setRequestId(newRequestId());
           }}
-          placeholder={source === "jira" ? "PROJECT-123" : "GOAL-1"}
+          placeholder={placeholders[source] ?? "KEY-1"}
           required
         />
       </label>
       <Button variant="primary" type="submit" disabled={busy || key.trim().length === 0}>
-        {busy ? "Preparing working copy…" : "Start run"}
+        {busy ? "Preparing the repository…" : "Start run"}
       </Button>
       {error && (
         <div style={{ flexBasis: "100%" }}>

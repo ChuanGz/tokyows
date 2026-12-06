@@ -16,11 +16,9 @@ internal sealed class TeamDirectory(IProfiles profiles, IModelGateway models, IS
     public IReadOnlyList<AgentProfileSnapshot> SeedProfiles() => profiles.All.Select(profile => profile.ToSnapshot()).ToList();
 
     public IReadOnlyList<SkillSnapshot> SeedSkills() =>
-        Directory.Exists(options.SkillsDirectory)
-            ? Directory.EnumerateFiles(options.SkillsDirectory, "*.md").Order(StringComparer.Ordinal)
-                .Select(path => new SkillSnapshot(Path.GetFileNameWithoutExtension(path), "file", File.ReadAllText(path)))
-                .ToList()
-            : [];
+        options.Skills.OrderBy(skill => skill.Key, StringComparer.Ordinal)
+            .Select(skill => new SkillSnapshot(skill.Key, "default", skill.Value))
+            .ToList();
 
     public IReadOnlyList<RuntimeProblem> CheckProfiles(IReadOnlyList<AgentProfileSnapshot> agents)
     {

@@ -49,6 +49,9 @@ using TokyoWS.Engine.Modules.Overview.Domain;
 using TokyoWS.Engine.Modules.Pool.Contract;
 using TokyoWS.Engine.Modules.Pool.Domain;
 using TokyoWS.Engine.Modules.Pool.Store;
+using TokyoWS.Engine.Modules.Repositories.Contract;
+using TokyoWS.Engine.Modules.Repositories.Domain;
+using TokyoWS.Engine.Modules.Repositories.Store;
 using TokyoWS.Engine.Modules.Routing.Contract;
 using TokyoWS.Engine.Modules.Routing.Domain;
 using TokyoWS.Engine.Modules.Runs.Contract;
@@ -125,6 +128,8 @@ public static class EngineRegistration
         services.AddSingleton<IJobHandler, ProposalEvaluator>();
 
         services.AddSingleton<IRuns, Runs>();
+        services.AddSingleton<IRepositoryResolver, RepositoryResolver>();
+        Handlers<RunCommitter>(services, typeof(RunStateChanged));
         services.AddSingleton<IEvidence, EvidenceStore>();
         services.AddSingleton<IUsage, UsageLedger>();
         services.AddSingleton<IGates, Gates>();
@@ -186,6 +191,7 @@ public static class EngineRegistration
     private static void Schemas(IServiceCollection services)
     {
         services.AddSingleton<ISchema, EventLogSchema>();
+        services.AddSingleton<ISchema, RepositoriesSchema>();
         services.AddSingleton<ISchema, JobsSchema>();
         services.AddSingleton<ISchema, ReceiptsSchema>();
         services.AddSingleton<ISchema, PoolSchema>();

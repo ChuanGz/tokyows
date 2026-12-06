@@ -1,11 +1,13 @@
 using TokyoWS.Connectors.Contract;
+using TokyoWS.Connectors.GitHub.Client;
 
 namespace TokyoWS.Connectors.Host;
 
-internal sealed class ConnectionProbe(ConnectorsOptions options, IHttpClientFactory http, TimeProvider clock) : IConnectionProbe
+internal sealed class ConnectionProbe(ConnectorsOptions options, IHttpClientFactory http, TimeProvider clock, IGitHubTokenSource gitHubTokens) : IConnectionProbe
 {
     private const string Redacted = "[redacted]";
     private static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(5);
+    private readonly GitHubProbe gitHub = new(options.GitHub, gitHubTokens);
 
     public IReadOnlyList<ConnectionInfo> Describe() =>
         [
@@ -20,6 +22,7 @@ internal sealed class ConnectionProbe(ConnectorsOptions options, IHttpClientFact
                 string.IsNullOrWhiteSpace(pair.Options.TokenEnv) ? null : pair.Options.TokenEnv,
                 TokenOf(pair.Options) is not null,
                 pair.Options.PermittedOperations)),
+            gitHub.Describe(),
         ];
 
     public async Task<ProbeResult> ProbeAsync(string name, CancellationToken cancellationToken)
@@ -28,6 +31,11 @@ internal sealed class ConnectionProbe(ConnectorsOptions options, IHttpClientFact
         if (repository is not null)
         {
             return Result(repository.Key, ProbeRepository(repository));
+        }
+
+        if (string.Equals(name, GitHubClient.Connector, StringComparison.OrdinalIgnoreCase))
+        {
+            return Result(GitHubClient.Connector, await ProbeGitHubAsync(cancellationToken));
         }
 
         var platform = Platforms().FirstOrDefault(pair => string.Equals(pair.Name, name, StringComparison.OrdinalIgnoreCase));
@@ -99,6 +107,20 @@ internal sealed class ConnectionProbe(ConnectorsOptions options, IHttpClientFact
         }
     }
 
+    private async Task<(ProbeStatus, string)> ProbeGitHubAsync(CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(ProbeTimeout);
+        try
+        {
+            return await gitHub.ProbeAsync(http.CreateClient("tokyows-connectors"), timeout.Token);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return (ProbeStatus.Unreachable, $"GitHub did not answer within {ProbeTimeout.TotalSeconds:0} seconds.");
+        }
+    }
+
     private ProbeResult Result(string name, (ProbeStatus Status, string Detail) outcome) =>
         new(name, outcome.Status, Redact(outcome.Detail), clock.GetUtcNow());
 
@@ -106,7 +128,7 @@ internal sealed class ConnectionProbe(ConnectorsOptions options, IHttpClientFact
         [("jira", options.Jira), ("confluence", options.Confluence), ("bitbucket", options.Bitbucket), ("webex", options.Webex)];
 
     private IEnumerable<string> Tokens() =>
-        Platforms().Select(pair => TokenOf(pair.Options)).OfType<string>().Where(token => token.Length >= 4).Distinct();
+        Platforms().Select(pair => TokenOf(pair.Options)).Append(gitHub.Token()).OfType<string>().Where(token => token.Length >= 4).Distinct();
 
     private static string? TokenOf(PlatformOptions platform)
     {

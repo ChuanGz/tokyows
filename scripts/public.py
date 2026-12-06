@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT_FILES = {
     ".editorconfig", ".gitattributes", ".gitignore", ".gitmessage", ".node-version", ".sonarcloud.properties",
-    "LICENSE", "NOTICE", "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "README.md",
+    "LICENSE", "NOTICE", "CHANGELOG.md", "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "README.md",
     "SECURITY.md", "Directory.Build.props", "TokyoWS.slnx", "global.json",
 }
 SPECIAL_FILES = {".github/CODEOWNERS", "src/web/eslint.config.mjs"}

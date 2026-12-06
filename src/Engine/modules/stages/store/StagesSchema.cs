@@ -41,5 +41,18 @@ internal sealed class StagesSchema : ISchema
         CREATE INDEX IF NOT EXISTS ix_stage_attempts_run ON stage_attempts (run_id, stage_key, round);
         CREATE INDEX IF NOT EXISTS ix_stage_attempts_goal ON stage_attempts (goal_key);
         CREATE INDEX IF NOT EXISTS ix_stage_attempts_agent ON stage_attempts (agent_label, created_at);
+
+        CREATE TABLE IF NOT EXISTS stage_reports (
+            id TEXT PRIMARY KEY,
+            run_id TEXT NOT NULL,
+            attempt_id TEXT NOT NULL,
+            work_key TEXT NOT NULL,
+            prefix TEXT NOT NULL,
+            sequence INTEGER NOT NULL,
+            name TEXT NOT NULL,
+            content TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            UNIQUE (work_key, prefix, sequence)
+        );
         """;
 }

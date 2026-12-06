@@ -1,6 +1,9 @@
 # TokyoWS workbench
 
-The workbench is the control room for an agent team. Each view has a
+The workbench is the control room for an agent team working on one project.
+Without an open project it shows only the Projects page, where you create a
+project, open an existing project folder, or switch project. The project name
+at the top of the navigation opens that page. Each view has a
 server-side flag that also controls whether the UI offers it. See
 [configuration](configuration.md#feature-flags) for the flag names.
 
@@ -31,6 +34,11 @@ flowchart LR
     C -->|Alert| F["Resolve, resume, or cancel"]
     B --> G["Read reports, evidence, usage, and guidance"]
 ```
+
+When you start a run you choose the work item source and key. If the project
+has more than one repository you can also choose the repository; otherwise
+the saved choice, the project default, or an agent's choice applies. The run
+switches the repository to `feature/<KEY>` and commits there when it is done.
 
 The run page shows stage progress, attempts with their exchanges, evidence,
 stage reports, model usage, and Team Lead guidance. Control actions carry the
@@ -170,5 +178,22 @@ overview. The renderer loads only when someone opens the Office.
 
 ## Settings
 
-Runs environment checks for tools, folders, agent CLIs, and integrations, and
-shows what to fix.
+```mermaid
+flowchart LR
+    A["Settings › Project"] --> B["Link or clone repositories"]
+    A --> C["Choose offline or online work items"]
+    A --> D["Set up GitHub Issues or Jira"]
+    B --> E["Save"]
+    C --> E
+    D --> E
+    E --> F["Reload to apply"]
+```
+
+The Project tab edits the open project: repositories and their Git status,
+the work item source, GitHub Issues and Jira, which repository each work item
+uses, and Team Lead guidance. GitHub Issues can create one issue per offline
+work item and check that every item has an issue. Saved changes apply after
+**Reload to apply** restarts the host with the project.
+
+The Checks tab runs environment checks for tools, the project database, agent
+CLIs, and integrations, and shows what to fix.

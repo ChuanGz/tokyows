@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 
@@ -12,9 +12,12 @@ const doctor = {
   ],
 };
 
-function serve(flags: Record<string, boolean>) {
+const project = { key: "ECOM", name: "Commerce System", root: "D:/Work/ECOM", demo: false };
+
+function serve(flags: Record<string, boolean>, open: typeof project | null = project) {
   const routes: Record<string, unknown> = {
-    "/api/features": { workflowPlayground: false, ...flags },
+    "/api/features": { ...flags, project: open },
+    "/api/projects": { current: open, projects: open ? [{ ...open, lastOpenedAt: null }] : [], defaultParent: "D:/Work", changesPending: false },
     "/api/health": health,
     "/api/doctor": doctor,
   };
@@ -38,12 +41,12 @@ afterEach(() => {
 
 describe("Workbench shell", () => {
   it("lists only the enabled sections in the control room order", async () => {
-    serve({ runs: true, settings: true, workflowPlayground: true, team: true, office: true });
+    serve({ runs: true, settings: true, team: true, office: true });
     render(<App />);
 
     const nav = await screen.findByRole("navigation", { name: "Main" });
     const labels = within(nav).getAllByRole("link").map((link) => link.textContent);
-    expect(labels).toEqual(["Runs", "Team", "Office", "Playground", "Settings"]);
+    expect(labels).toEqual(["ECOM · Commerce System", "Runs", "Team", "Office", "Settings"]);
     expect(await within(nav).findByText(/Engine ready/)).toBeDefined();
   });
 
@@ -51,18 +54,31 @@ describe("Workbench shell", () => {
     window.location.hash = "#/settings";
     serve({ settings: true });
     render(<App />);
+    fireEvent.click(await screen.findByRole("tab", { name: "Checks" }));
 
     expect(await screen.findByText("No agent CLI was found.")).toBeDefined();
     expect(screen.getByText("Install an agent CLI or use demo mode.")).toBeDefined();
     expect(screen.getByRole("heading", { name: "Needs attention" })).toBeDefined();
   });
 
-  it("keeps the playground free of engine requests when only the playground is on", async () => {
-    const requests = serve({ workflowPlayground: true });
+  it("asks for a project and makes no engine requests until one is open", async () => {
+    const requests = serve({}, null);
     render(<App />);
 
-    await screen.findByRole("navigation", { name: "Main" });
+    expect(await screen.findByRole("heading", { name: "Projects" })).toBeDefined();
+    expect(await screen.findByText("No project yet. Create one below.")).toBeDefined();
+    expect(within(screen.getByRole("navigation", { name: "Main" })).getByRole("link").textContent).toBe("Choose a project");
     expect(requests.mock.calls.map(([url]) => url)).not.toContain("/api/health");
+  });
+
+  it("opens the project list from the navigation", async () => {
+    window.location.hash = "#/projects";
+    serve({ runs: true });
+    render(<App />);
+
+    expect(await screen.findByText("D:/Work/ECOM")).toBeDefined();
+    expect(screen.getByRole("button", { name: "Remove from list" })).toBeDefined();
+    expect(within(screen.getByRole("table")).queryByRole("button", { name: "Open" })).toBeNull();
   });
 
   it("explains an unknown route", async () => {

@@ -2,6 +2,8 @@ namespace TokyoWS.Api.Engine.Defaults;
 
 internal static class TeamLeadMemory
 {
+    public const string Folder = "team-lead";
+
     public static IReadOnlyDictionary<string, string> Files { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["team-lead/knowledge.md"] = """
@@ -95,4 +97,7 @@ Project only the fields you need from large JSON responses. Lower log levels in 
 Read the authoritative sources up front, preserve every original acceptance criterion, and write the complete document in one pass.
 """,
     };
+
+    public static IReadOnlyDictionary<string, string> Documents { get; } =
+        Files.ToDictionary(file => Path.GetFileName(file.Key), file => file.Value, StringComparer.Ordinal);
 }

@@ -36,6 +36,15 @@ internal sealed class LocalWorkspace(ConnectorsOptions options) : IWorkspace
                 return Fail<WorkspaceLease>(ConnectorErrorKind.Invalid, status.Succeeded ? "The direct checkout has existing changes. A clean baseline is required to attribute the run's diff." : status.Error.Trim());
             }
 
+            if (!string.IsNullOrWhiteSpace(workKey))
+            {
+                var switched = await SwitchBranchAsync(path, BranchName(workKey), repository.DefaultBranch, cancellationToken);
+                if (switched is not null)
+                {
+                    return Fail<WorkspaceLease>(ConnectorErrorKind.Unavailable, switched);
+                }
+            }
+
             var revision = await GitCli.RunAsync(path, cancellationToken, "rev-parse", "--verify", "HEAD");
             return revision.Succeeded
                 ? ConnectorResult.Ok<WorkspaceLease>(new WorkspaceLease(runId, repository.Key, path, revision.Output.Trim()))
@@ -120,6 +129,47 @@ internal sealed class LocalWorkspace(ConnectorsOptions options) : IWorkspace
         {
             File.Delete(index);
         }
+    }
+
+    public async Task<ConnectorResult<string?>> CommitAsync(WorkspaceLease lease, string message, CancellationToken cancellationToken)
+    {
+        if (!Directory.Exists(lease.Path))
+        {
+            return Fail<string?>(ConnectorErrorKind.NotFound, $"The working copy '{lease.Path}' does not exist.");
+        }
+
+        var status = await GitCli.RunAsync(lease.Path, cancellationToken, "status", "--porcelain", "--untracked-files=all");
+        if (!status.Succeeded)
+        {
+            return Fail<string?>(ConnectorErrorKind.Unavailable, status.Error.Trim());
+        }
+
+        if (status.Output.Trim().Length == 0)
+        {
+            return ConnectorResult.Ok<string?>(null);
+        }
+
+        foreach (var arguments in new[] { new[] { "add", "--all" }, ["commit", "--quiet", "-m", message] })
+        {
+            var outcome = await GitCli.RunAsync(lease.Path, cancellationToken, arguments);
+            if (!outcome.Succeeded)
+            {
+                return Fail<string?>(ConnectorErrorKind.Unavailable, $"git {arguments[0]} failed: {outcome.Error.Trim()}");
+            }
+        }
+
+        var head = await GitCli.RunAsync(lease.Path, cancellationToken, "rev-parse", "HEAD");
+        return ConnectorResult.Ok<string?>(head.Succeeded ? head.Output.Trim() : null);
+    }
+
+    private static async Task<string?> SwitchBranchAsync(string path, string branch, string? defaultBranch, CancellationToken cancellationToken)
+    {
+        var exists = await GitCli.RunAsync(path, cancellationToken, "rev-parse", "--verify", "--quiet", "refs/heads/" + branch);
+        var arguments = exists.Succeeded
+            ? new[] { "checkout", "--quiet", branch }
+            : string.IsNullOrWhiteSpace(defaultBranch) ? ["checkout", "--quiet", "-b", branch] : ["checkout", "--quiet", "-b", branch, defaultBranch];
+        var outcome = await GitCli.RunAsync(path, cancellationToken, arguments);
+        return outcome.Succeeded ? null : $"Could not switch to {branch}: {outcome.Error.Trim()}";
     }
 
     private static async Task<string?> CloneAsync(string source, string target, CancellationToken cancellationToken)

@@ -14,26 +14,6 @@ public sealed class WorkbenchStorageTests : IDisposable
     private readonly string data = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
 
     [Fact]
-    public async Task PlaygroundRunsKeepTheirTimelineAndDecisionsInRelatedTables()
-    {
-        using (var factory = Start("WorkflowPlayground"))
-        using (var client = factory.CreateClient())
-        {
-            using var started = await client.PostAsync("/api/playground/samples/status-label/runs", content: null);
-            using var decided = await client.PostAsJsonAsync(started.Headers.Location + "/decision", new { gate = "plan", approved = true });
-            decided.EnsureSuccessStatusCode();
-        }
-
-        using var connection = Open("playground.db");
-        Assert.Equal(1L, Scalar(connection, "SELECT MAX(version) FROM schema_migrations"));
-        Assert.Equal(1L, Scalar(connection, "SELECT COUNT(*) FROM run_decisions"));
-        Assert.True((long)Scalar(connection, "SELECT COUNT(*) FROM run_events")! > 4);
-        using var orphan = connection.CreateCommand();
-        orphan.CommandText = "INSERT INTO run_decisions (run_id, gate, approved, decided_at) VALUES ('missing', 'plan', 1, 'now')";
-        Assert.Throws<SqliteException>(() => orphan.ExecuteNonQuery());
-    }
-
-    [Fact]
     public async Task TheDemoWorkspaceRunsTheGoalTrackerSprintWithTheBuiltInTeam()
     {
         using var factory = Start("Runs", "Team", "Flow", "Home");
@@ -153,25 +133,6 @@ public sealed class WorkbenchStorageTests : IDisposable
         }
 
         Directory.Delete(data, recursive: true);
-    }
-
-    private SqliteConnection Open(string file)
-    {
-        var connection = new SqliteConnection(new SqliteConnectionStringBuilder
-        {
-            DataSource = Path.Combine(data, file),
-            ForeignKeys = true,
-            Pooling = false,
-        }.ToString());
-        connection.Open();
-        return connection;
-    }
-
-    private static object? Scalar(SqliteConnection connection, string sql)
-    {
-        using var command = connection.CreateCommand();
-        command.CommandText = sql;
-        return command.ExecuteScalar();
     }
 
     private WebApplicationFactory<Program> Start(params string[] features)

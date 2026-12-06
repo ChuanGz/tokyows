@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.RegularExpressions;
 using TokyoWS.Connectors.Contract;
 using TokyoWS.Engine.Infra;
 using TokyoWS.Engine.Kernel;
@@ -16,6 +15,7 @@ using TokyoWS.Engine.Modules.Notifications.Contract;
 using TokyoWS.Engine.Modules.Runs.Contract;
 using TokyoWS.Engine.Modules.Selection.Contract;
 using TokyoWS.Engine.Modules.Stages.Contract;
+using TokyoWS.Engine.Modules.Stages.Domain;
 using TokyoWS.Engine.Modules.Timeline.Contract;
 using TokyoWS.Engine.Modules.Usage.Contract;
 
@@ -96,7 +96,7 @@ internal static class RunEndpoints
             return Results.Ok(await selection.ForRunAsync(session, runId));
         });
 
-        runs.MapGet("/{runId}/reports", async (string runId, Database database, IRuns runsStore, EngineOptions options, CancellationToken cancellationToken) =>
+        runs.MapGet("/{runId}/reports", async (string runId, Database database, IRuns runsStore, CancellationToken cancellationToken) =>
         {
             await using var session = await database.ReadAsync(cancellationToken);
             var run = await runsStore.GetAsync(session, runId);
@@ -105,7 +105,7 @@ internal static class RunEndpoints
                 return Results.NotFound();
             }
 
-            return Results.Ok(ReadStageReports(options.ReportsDirectory, run.WorkItem.Reference.Key));
+            return Results.Ok(await StageReports.ListAsync(session, run.WorkItem.Reference.Key));
         });
 
         runs.MapPost("/{runId}/open-workspace", async (string runId, OpenWorkspaceRequest body, Database database, IRuns runsStore, IWorkspaceOpener opener, CancellationToken cancellationToken) =>
@@ -194,42 +194,7 @@ internal static class RunEndpoints
         ControlErrorKind.Unavailable => Results.Json(result, statusCode: StatusCodes.Status503ServiceUnavailable),
         _ => Results.BadRequest(result),
     };
-
-    private static List<StageReportEntry> ReadStageReports(string? reportsRoot, string ticketKey)
-    {
-        if (string.IsNullOrWhiteSpace(reportsRoot))
-        {
-            return [];
-        }
-
-        var rootFull = Path.GetFullPath(reportsRoot);
-        var ticketSegment = Regex.Replace((ticketKey ?? "unknown").Trim(), "[^a-zA-Z0-9._-]+", "-", RegexOptions.None, TimeSpan.FromSeconds(1)).Trim('-', '.');
-        if (string.IsNullOrWhiteSpace(ticketSegment))
-        {
-            return [];
-        }
-
-        var ticketDir = Path.GetFullPath(Path.Combine(rootFull, ticketSegment));
-        var rootPrefix = Path.TrimEndingDirectorySeparator(rootFull) + Path.DirectorySeparatorChar;
-        if (!ticketDir.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase) || !Directory.Exists(ticketDir))
-        {
-            return [];
-        }
-
-        return Directory.EnumerateFiles(ticketDir, "*.md", SearchOption.TopDirectoryOnly)
-            .OrderBy(path => Path.GetFileName(path), StringComparer.OrdinalIgnoreCase)
-            .Select(path =>
-            {
-                var name = Path.GetFileName(path);
-                var stagePrefix = name.StartsWith("A-", StringComparison.OrdinalIgnoreCase) ? "A"
-                    : name.StartsWith("D-", StringComparison.OrdinalIgnoreCase) ? "D"
-                    : "Other";
-                return new StageReportEntry(name, stagePrefix, File.ReadAllText(path), new DateTimeOffset(File.GetLastWriteTimeUtc(path), TimeSpan.Zero));
-            })
-            .ToList();
-    }
 }
 
 internal sealed record OpenWorkspaceRequest(string Target);
 
-internal sealed record StageReportEntry(string FileName, string StagePrefix, string Content, DateTimeOffset UpdatedAt);

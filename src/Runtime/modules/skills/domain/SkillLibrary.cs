@@ -8,13 +8,12 @@ internal sealed class SkillLibrary(RuntimeOptions options) : ISkillLibrary
 {
     public IReadOnlyList<Skill> Load(IEnumerable<string> skillIds) =>
         skillIds
-            .Select(id => (Id: id, Path: PathFor(id)))
-            .Where(skill => File.Exists(skill.Path))
-            .Select(skill => new Skill(skill.Id, File.ReadAllText(skill.Path)))
+            .Where(options.Skills.ContainsKey)
+            .Select(id => new Skill(id, options.Skills[id]))
             .ToList();
 
     public IReadOnlyList<string> Missing(IEnumerable<string> skillIds) =>
-        skillIds.Where(id => !File.Exists(PathFor(id))).ToList();
+        skillIds.Where(id => !options.Skills.ContainsKey(id)).ToList();
 
     public IReadOnlyList<Skill> Resolve(string roleKey, IReadOnlyList<SkillSnapshot>? snapshots, IEnumerable<string> skillIds)
     {
@@ -25,15 +24,5 @@ internal sealed class SkillLibrary(RuntimeOptions options) : ISkillLibrary
 
         var byId = snapshots.ToDictionary(skill => skill.Id, StringComparer.Ordinal);
         return EffectiveSkills.For(roleKey, skillIds.Where(byId.ContainsKey).Select(id => new Skill(id, byId[id].Instructions)).ToList());
-    }
-
-    private string PathFor(string id)
-    {
-        if (id.Contains('/', StringComparison.Ordinal) || id.Contains('\\', StringComparison.Ordinal) || id.Contains("..", StringComparison.Ordinal))
-        {
-            return string.Empty;
-        }
-
-        return Path.Combine(options.SkillsDirectory, id + ".md");
     }
 }

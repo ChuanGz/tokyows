@@ -9,10 +9,10 @@ namespace TokyoWS.Engine.Modules.Flows.Domain;
 
 internal static class FlowLoader
 {
-    public static FlowDefinition Load(string path)
+    public static FlowDefinition Parse(string json)
     {
-        var document = JsonSerializer.Deserialize<FlowDocument>(File.ReadAllText(path), EngineJson.Options)
-            ?? throw new InvalidOperationException($"Flow file '{path}' is empty.");
+        var document = JsonSerializer.Deserialize<FlowDocument>(json, EngineJson.Options)
+            ?? throw new InvalidOperationException("The flow definition is empty.");
 
         var stages = (document.Stages ?? []).Select(stage => new StageDefinition(
             stage.Number,

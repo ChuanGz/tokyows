@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using TokyoWS.Engine.Infra;
+using TokyoWS.Engine.Kernel;
 using TokyoWS.Engine.Modules.Flows.Contract;
 using TokyoWS.Engine.Modules.Runs.Contract;
 using TokyoWS.Engine.Modules.Stages.Contract;
@@ -8,27 +10,20 @@ using TokyoWS.Runtime.Contract;
 
 namespace TokyoWS.Engine.Modules.Stages.Domain;
 
-internal static partial class StageReportWriter
+internal static partial class StageReports
 {
-    [GeneratedRegex("[^a-zA-Z0-9._-]+")]
-    private static partial Regex UnsafeSegment();
-
     [GeneratedRegex("[^a-z0-9]+")]
     private static partial Regex NonSlug();
 
-    public static string? WriteIfApplicable(
-        string? reportsRoot,
+    public static async Task<string?> AddIfApplicableAsync(
+        DbSession session,
         RunRecord run,
         StageDefinition stage,
         AttemptRecord attempt,
         AttemptResult result,
-        IReadOnlyList<EvidenceItem> evidence)
+        IReadOnlyList<EvidenceItem> evidence,
+        DateTimeOffset now)
     {
-        if (string.IsNullOrWhiteSpace(reportsRoot))
-        {
-            return null;
-        }
-
         var prefix = stage.OutputKind switch
         {
             OutputKind.Analysis => "A",
@@ -41,30 +36,36 @@ internal static partial class StageReportWriter
             return null;
         }
 
-        var rootFull = Path.GetFullPath(reportsRoot);
-        var ticketSegment = SanitizeTicketKey(run.WorkItem.Reference.Key);
-        var ticketDirectory = Path.GetFullPath(Path.Combine(rootFull, ticketSegment));
-        if (!IsInsideRoot(rootFull, ticketDirectory))
-        {
-            throw new InvalidOperationException($"Refused to write report outside '{rootFull}'.");
-        }
-
-        Directory.CreateDirectory(ticketDirectory);
-
-        var nextIndex = NextSequenceNumber(ticketDirectory, prefix);
+        var workKey = run.WorkItem.Reference.Key;
+        var last = await session.ScalarAsync<long?>("SELECT MAX(sequence) FROM stage_reports WHERE work_key = @workKey AND prefix = @prefix", new { workKey, prefix });
+        var sequence = (int)(last ?? 0) + 1;
         var topic = result.Decision?.Question ?? (string.IsNullOrWhiteSpace(result.Summary) ? stage.Name : result.Summary);
-        var slug = Slugify(topic);
-        var fileName = string.Create(CultureInfo.InvariantCulture, $"{prefix}-{nextIndex:00}-{slug}.md");
-        var filePath = Path.GetFullPath(Path.Combine(ticketDirectory, fileName));
-        if (!IsInsideRoot(ticketDirectory, filePath))
-        {
-            throw new InvalidOperationException($"Refused to write report file outside '{ticketDirectory}'.");
-        }
-
-        var markdown = RenderMarkdown(run, stage, attempt, result, evidence, prefix, nextIndex);
-        File.WriteAllText(filePath, markdown, Encoding.UTF8);
-        return filePath;
+        var name = string.Create(CultureInfo.InvariantCulture, $"{prefix}-{sequence:00}-{Slugify(topic)}.md");
+        await session.ExecuteAsync(
+            """
+            INSERT INTO stage_reports (id, run_id, attempt_id, work_key, prefix, sequence, name, content, created_at)
+            VALUES (@Id, @RunId, @AttemptId, @WorkKey, @Prefix, @Sequence, @Name, @Content, @Now)
+            """,
+            new
+            {
+                Id = Ids.New("rpt"),
+                RunId = run.Id,
+                AttemptId = attempt.Id,
+                WorkKey = workKey,
+                Prefix = prefix,
+                Sequence = sequence,
+                Name = name,
+                Content = RenderMarkdown(run, stage, attempt, result, evidence, prefix, sequence),
+                Now = now,
+            });
+        return name;
     }
+
+    public static Task<IReadOnlyList<StageReport>> ListAsync(DbSession session, string workKey) =>
+        session.QueryAsync(
+            "SELECT name, prefix, content, created_at FROM stage_reports WHERE work_key = @workKey ORDER BY prefix, sequence",
+            reader => new StageReport(reader.Required("name"), reader.Required("prefix"), reader.Required("content"), reader.Time("created_at")),
+            new { workKey });
 
     private static string RenderMarkdown(
         RunRecord run,
@@ -171,29 +172,6 @@ internal static partial class StageReportWriter
         return md.ToString();
     }
 
-    private static int NextSequenceNumber(string ticketDirectory, string prefix)
-    {
-        var max = 0;
-        var pattern = $"{prefix}-*.md";
-        foreach (var file in Directory.EnumerateFiles(ticketDirectory, pattern, SearchOption.TopDirectoryOnly))
-        {
-            var name = Path.GetFileNameWithoutExtension(file);
-            var parts = name.Split('-', 3);
-            if (parts.Length >= 2 && int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number > max)
-            {
-                max = number;
-            }
-        }
-
-        return max + 1;
-    }
-
-    private static string SanitizeTicketKey(string key)
-    {
-        var cleaned = UnsafeSegment().Replace((key ?? "unknown").Trim(), "-").Trim('-', '.');
-        return string.IsNullOrWhiteSpace(cleaned) ? "unknown" : cleaned;
-    }
-
     private static string Slugify(string text)
     {
         var slug = NonSlug().Replace(text.Trim().ToLowerInvariant(), "-").Trim('-');
@@ -203,11 +181,5 @@ internal static partial class StageReportWriter
         }
 
         return slug.Length <= 48 ? slug : slug[..48].TrimEnd('-');
-    }
-
-    private static bool IsInsideRoot(string root, string candidate)
-    {
-        var normalizedRoot = Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar;
-        return candidate.StartsWith(normalizedRoot, StringComparison.OrdinalIgnoreCase);
     }
 }

@@ -86,7 +86,7 @@ internal sealed class Flows(Database database, EngineOptions options, TimeProvid
     {
         if (await session.ScalarAsync<long?>("SELECT MAX(revision) FROM flow_revisions") is null)
         {
-            await AddRevisionAsync(session, FlowLoader.Load(options.FlowFile), Labels.WorkflowEngine, "Seeded from the flow file.", null);
+            await AddRevisionAsync(session, FlowLoader.Parse(options.FlowJson), Labels.WorkflowEngine, "Seeded from the default flow.", null);
         }
 
         foreach (var (version, definition) in await session.QueryAsync("SELECT version, definition FROM flow_versions", reader => (reader.Required("version"), reader.Required("definition"))))

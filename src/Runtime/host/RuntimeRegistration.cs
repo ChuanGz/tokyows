@@ -18,6 +18,7 @@ using TokyoWS.Runtime.Modules.Providers.Adapters.Scripted;
 using TokyoWS.Runtime.Modules.Providers.Contract;
 using TokyoWS.Runtime.Modules.Providers.Domain;
 using TokyoWS.Runtime.Modules.Refinement.Domain;
+using TokyoWS.Runtime.Modules.Repositories.Domain;
 using TokyoWS.Runtime.Modules.Sandbox.Contract;
 using TokyoWS.Runtime.Modules.Sandbox.Domain;
 using TokyoWS.Runtime.Modules.Skills.Contract;
@@ -61,6 +62,7 @@ public static class RuntimeRegistration
         services.AddSingleton<IAttemptRunner, AttemptRunner>();
         services.AddSingleton<IGuidanceAdvisor, GuidanceAdvisor>();
         services.AddSingleton<IRefinementAnalyst, RefinementAnalyst>();
+        services.AddSingleton<IRepositoryAdvisor, RepositoryAdvisor>();
         services.AddSingleton<IProposalJudge, ProposalJudge>();
         services.AddSingleton<IOperatorStandIn, OperatorStandIn>();
         return services;

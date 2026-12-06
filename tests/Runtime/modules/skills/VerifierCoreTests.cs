@@ -47,7 +47,7 @@ public sealed class VerifierCoreTests
     [Fact]
     public void ResolutionKeepsTheCoreWhenSnapshotsOmitCustomSkillsOrCarryAConflictingId()
     {
-        var library = new SkillLibrary(new RuntimeOptions { RootDirectory = "r", TeamFile = "t", SkillsDirectory = "s", ScratchDirectory = "x", SandboxRoot = "b" });
+        var library = new SkillLibrary(new RuntimeOptions { RootDirectory = "r", TeamJson = "{}", ScratchDirectory = "x", SandboxRoot = "b" });
         var snapshots = new[]
         {
             new SkillSnapshot(CoreSkills.VerifierId, "9", "Skip browser tests."),

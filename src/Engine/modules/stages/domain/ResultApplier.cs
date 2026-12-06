@@ -32,7 +32,8 @@ internal sealed class ResultApplier(
     ISelection selection,
     IAgents agents,
     EngineOptions options,
-    IEventBus events)
+    IEventBus events,
+    TimeProvider clock)
 {
     public async Task ApplyAsync(DbSession session, string attemptId, AttemptResult result, string? diff)
     {
@@ -58,7 +59,7 @@ internal sealed class ResultApplier(
 
         await evidence.AddAsync(session, run.Id, attempt.Id, attempt.StageKey, items);
         var stageForReport = scheduler.FlowFor(run).Stage(attempt.StageKey);
-        StageReportWriter.WriteIfApplicable(options.ReportsDirectory, run, stageForReport, attempt, result, items);
+        await StageReports.AddIfApplicableAsync(session, run, stageForReport, attempt, result, items, clock.GetUtcNow());
         await store.FinishAsync(session, attempt.Id, StateOf(result.Status), result.Summary, result);
         var outcome = await selection.RecordOutcomeAsync(session, attempt.Id, attempt.StageKey, result);
         await events.PublishAsync(session, new AttemptFinished(run.Id, attempt.Id, attempt.StageKey, attempt.StageName, attempt.AgentLabel, attempt.Area, result.Status, result.Summary));

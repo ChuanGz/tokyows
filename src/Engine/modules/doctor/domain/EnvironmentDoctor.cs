@@ -28,24 +28,10 @@ internal sealed class EnvironmentDoctor(EngineOptions options, IConnectionProbe 
                 : new DoctorCheck("tools", tool.Name, tool.Required ? CheckStatus.Error : CheckStatus.Warning, $"'{tool.Executable}' not found on PATH.", tool.Fix));
         }
 
-        checks.Add(File.Exists(options.FlowFile)
-            ? new DoctorCheck("workspace", "Flow file", CheckStatus.Ok, options.FlowFile, null)
-            : new DoctorCheck("workspace", "Flow file", CheckStatus.Error, $"Missing flow file: {options.FlowFile}", "Check config/tokyows.json 'flow' path."));
-
-        var dbDir = Path.GetDirectoryName(Path.GetFullPath(options.DatabasePath));
-        checks.Add(!string.IsNullOrEmpty(dbDir) && Directory.Exists(dbDir)
-            ? new DoctorCheck("workspace", "Database directory", CheckStatus.Ok, dbDir, null)
-            : new DoctorCheck("workspace", "Database directory", CheckStatus.Warning, $"Directory will be created on first write: {dbDir}", null));
-
-        if (!string.IsNullOrWhiteSpace(options.ReportsDirectory))
-        {
-            checks.Add(new DoctorCheck(
-                "workspace",
-                "Reports directory",
-                CheckStatus.Ok,
-                options.ReportsDirectory,
-                null));
-        }
+        var database = Path.GetFullPath(options.DatabasePath);
+        checks.Add(File.Exists(database)
+            ? new DoctorCheck("project", "Project database", CheckStatus.Ok, database, null)
+            : new DoctorCheck("project", "Project database", CheckStatus.Warning, $"Created on first write: {database}", null));
 
         foreach (var connection in probe.Describe())
         {

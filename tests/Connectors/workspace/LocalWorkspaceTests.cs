@@ -65,7 +65,7 @@ public sealed class LocalWorkspaceTests : IDisposable
     }
 
     [Fact]
-    public async Task DirectCheckoutUsesTheServiceBranchAndLeavesTheIndexUntouched()
+    public async Task DirectCheckoutWorksOnATicketBranchInTheRepositoryAndLeavesTheIndexUntouched()
     {
         var service = Directory.CreateDirectory(Path.Combine(root, "service")).FullName;
         Assert.True((await GitCli.RunAsync(service, CancellationToken.None, "init", "-b", "service-branch")).Succeeded);
@@ -84,10 +84,40 @@ public sealed class LocalWorkspaceTests : IDisposable
         var diff = await workspace.GetChangesAsync(result.Value, CancellationToken.None);
         Assert.Contains("+class Discount", diff.Value, StringComparison.Ordinal);
         var status = await GitCli.RunAsync(service, CancellationToken.None, "status", "--porcelain", "--branch");
-        Assert.Contains("## service-branch", status.Output, StringComparison.Ordinal);
+        Assert.Contains("## feature/DEMO-01", status.Output, StringComparison.Ordinal);
         Assert.Contains("?? Discount.cs", status.Output, StringComparison.Ordinal);
         Assert.False(Directory.Exists(Path.Combine(root, "copies")));
         Assert.False((await workspace.PrepareAsync("run_2", "service", null, CancellationToken.None)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task DirectCheckoutBranchesFromTheDefaultBranchReusesTheTicketBranchAndCommitsTheRun()
+    {
+        var service = Directory.CreateDirectory(Path.Combine(root, "shop")).FullName;
+        Assert.True((await GitCli.RunAsync(service, CancellationToken.None, "init", "-b", "main")).Succeeded);
+        Assert.True((await GitCli.RunAsync(service, CancellationToken.None, "commit", "--allow-empty", "-m", "Baseline")).Succeeded);
+        Assert.True((await GitCli.RunAsync(service, CancellationToken.None, "checkout", "-b", "spike")).Succeeded);
+        Assert.True((await GitCli.RunAsync(service, CancellationToken.None, "commit", "--allow-empty", "-m", "Spike")).Succeeded);
+        var main = (await GitCli.RunAsync(service, CancellationToken.None, "rev-parse", "main")).Output.Trim();
+        var workspace = new LocalWorkspace(new ConnectorsOptions
+        {
+            RootDirectory = root,
+            WorkspacesDirectory = Path.Combine(root, "copies"),
+            Repositories = [new RepositoryOptions { Key = "shop", LocalPath = service, DirectCheckout = true, DefaultBranch = "main" }],
+        });
+
+        var first = (await workspace.PrepareAsync("run_1", "shop", "ECOM-01", CancellationToken.None)).Value!;
+        Assert.Equal(main, first.BaseRevision);
+        Assert.Null((await workspace.CommitAsync(first, "ECOM-01: nothing yet", CancellationToken.None)).Value);
+        await File.WriteAllTextAsync(Path.Combine(service, "Cart.cs"), "class Cart { }");
+        var commit = (await workspace.CommitAsync(first, "ECOM-01: Cart", CancellationToken.None)).Value;
+        Assert.False(string.IsNullOrWhiteSpace(commit));
+        Assert.Equal("ECOM-01: Cart", (await GitCli.RunAsync(service, CancellationToken.None, "log", "-1", "--format=%s")).Output.Trim());
+
+        Assert.True((await GitCli.RunAsync(service, CancellationToken.None, "checkout", "--quiet", "main")).Succeeded);
+        var again = (await workspace.PrepareAsync("run_2", "shop", "ECOM-01", CancellationToken.None)).Value!;
+        Assert.Equal(commit, again.BaseRevision);
+        Assert.Equal("feature/ECOM-01", (await GitCli.RunAsync(service, CancellationToken.None, "branch", "--show-current")).Output.Trim());
     }
 
     [Fact]
