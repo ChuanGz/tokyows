@@ -1,7 +1,7 @@
 import { Component, lazy, Suspense, useEffect, useState } from "react";
 import type { ErrorInfo, ReactNode } from "react";
-import { loadFlags } from "./api";
-import type { Flags } from "./api";
+import { engineFlags, loadFlags } from "./api";
+import type { EngineFlag, Flags, ProjectSummary } from "./api";
 import { engine } from "./engine-client/client";
 import { usePolling } from "./engine-client/usePolling";
 import { ConnectPage } from "./features/connect/pages/ConnectPage";
@@ -16,8 +16,7 @@ import { SettingsPage } from "./features/checks/SettingsPage";
 import { SkillsPage } from "./features/skills/pages/SkillsPage";
 import { TeamPage } from "./features/team/pages/TeamPage";
 import { WorkPage } from "./features/work/pages/WorkPage";
-import { HistoryPage } from "./history";
-import { PlaygroundPage, Status } from "./PlaygroundPage";
+import { ProjectsPage } from "./features/projects/ProjectsPage";
 import { useResource } from "./resource";
 
 const OfficePage = lazy(() => import("./features/office/OfficePage"));
@@ -25,7 +24,7 @@ const OfficePage = lazy(() => import("./features/office/OfficePage"));
 interface Section {
   key: string;
   label: string;
-  flag: keyof Flags;
+  flag: EngineFlag;
   page: (id: string | undefined) => ReactNode;
 }
 
@@ -41,12 +40,8 @@ const sections: Section[] = [
   { key: "growth", label: "Growth", flag: "growth", page: () => <GrowthPage /> },
   { key: "pool", label: "Pool", flag: "pool", page: () => <PoolPage /> },
   { key: "office", label: "Office", flag: "office", page: () => <Suspense fallback={<p role="status">Loading the Office…</p>}><OfficePage /></Suspense> },
-  { key: "playground", label: "Playground", flag: "workflowPlayground", page: () => <PlaygroundPage /> },
-  { key: "history", label: "Run history", flag: "runHistory", page: (id) => <HistoryPage initialId={id ?? ""} /> },
   { key: "settings", label: "Settings", flag: "settings", page: () => <SettingsPage /> },
 ];
-
-const engineFlags: (keyof Flags)[] = ["home", "runs", "flow", "knowledge", "team", "skills", "work", "connect", "growth", "pool", "office", "settings"];
 
 function readRoute(): string[] {
   return window.location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
@@ -65,17 +60,32 @@ function useRoute(): string[] {
 export function App() {
   const { state, refresh } = useResource(loadFlags);
   if (state.kind === "loading") return <p className="main" role="status">Loading TokyoWS…</p>;
-  if (state.kind !== "ready") return <main className="main"><Status title="Couldn’t load work items" action={refresh} /></main>;
-  return <Shell flags={state.value} refresh={refresh} />;
+  if (state.kind !== "ready") return <main className="main"><Status title="Couldn’t reach TokyoWS" action={refresh} /></main>;
+  return <Shell flags={state.value} />;
 }
 
-function Shell({ flags, refresh }: { flags: Flags; refresh: () => void }) {
-  const [section, id] = useRoute();
+function Status({ title, action }: { title: string; action: () => void }) {
+  return (
+    <section className="panel message">
+      <h2 role="status">{title}</h2>
+      <button type="button" className="outline" onClick={action}>Check again</button>
+    </section>
+  );
+}
+
+function resolvePage(flags: Flags, section: string | undefined, id: string | undefined): { key: string; content: ReactNode } {
   const enabled = sections.filter((item) => flags[item.flag]);
   const fallback = enabled[0];
-  if (!fallback) return <main className="main"><Status title="Workflow playground is turned off" action={refresh} /></main>;
-  const active = enabled.find((item) => item.key === section) ?? fallback;
-  const known = section === undefined || enabled.some((item) => item.key === section);
+  if (section === "projects" || flags.project === null || !fallback) return { key: "projects", content: <ProjectsPage current={flags.project} /> };
+  const match = section === undefined ? fallback : enabled.find((item) => item.key === section);
+  if (!match) return { key: "missing", content: <p>Page not found. <a href="#/">Go to {fallback.label}</a>.</p> };
+  return { key: match.key, content: match.page(id) };
+}
+
+function Shell({ flags }: { flags: Flags }) {
+  const [section, id] = useRoute();
+  const enabled = sections.filter((item) => flags[item.flag]);
+  const page = resolvePage(flags, section, id);
 
   return (
     <div className="shell">
@@ -84,19 +94,28 @@ function Shell({ flags, refresh }: { flags: Flags; refresh: () => void }) {
           TokyoWS
           <small>Engineering team control room</small>
         </div>
+        <ProjectLink project={flags.project} current={page.key === "projects"} />
         {enabled.map((item) => (
-          <a key={item.key} href={`#/${item.key}`} aria-current={item.key === active.key ? "page" : undefined}>
+          <a key={item.key} href={`#/${item.key}`} aria-current={item.key === page.key ? "page" : undefined}>
             {item.label}
           </a>
         ))}
         {engineFlags.some((flag) => flags[flag]) && <EngineStatus />}
       </nav>
       <main className="main">
-        <ErrorBoundary key={`${active.key}/${id ?? ""}`}>
-          {known ? active.page(id) : <p>Page not found. <a href="#/">Go to {fallback.label}</a>.</p>}
+        <ErrorBoundary key={`${page.key}/${id ?? ""}`}>
+          {page.content}
         </ErrorBoundary>
       </main>
     </div>
+  );
+}
+
+function ProjectLink({ project, current }: { project: ProjectSummary | null; current: boolean }) {
+  return (
+    <a href="#/projects" className="nav-project" aria-current={current ? "page" : undefined} title={project?.root}>
+      {project ? `${project.key} · ${project.name}${project.demo ? " (demo)" : ""}` : "Choose a project"}
+    </a>
   );
 }
 

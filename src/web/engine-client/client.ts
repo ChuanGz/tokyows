@@ -155,7 +155,7 @@ export const engine = {
   usage: (runId: string) => get<UsageSummary>(`/api/runs/${encodeURIComponent(runId)}/usage`),
   knowledge: (query: string) => get<KnowledgeSearch>(`/api/knowledge?q=${encodeURIComponent(query)}`),
   lessons: () => get<LessonRecord[]>("/api/knowledge/lessons"),
-  startRun: (source: string, key: string, requestId = newRequestId()) => command("/api/runs", { source, key, requestId }),
+  startRun: (source: string, key: string, requestId = newRequestId(), repositoryKey: string | null = null) => command("/api/runs", { source, key, requestId, repositoryKey }),
   control: (runId: string, revision: number, control: RunControl, requestId = newRequestId()) =>
     command(`/api/runs/${encodeURIComponent(runId)}/controls`, { ...control, expectedRevision: revision, requestId }),
 };

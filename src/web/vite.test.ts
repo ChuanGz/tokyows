@@ -22,7 +22,7 @@ it("serves api.ts locally without sending the module through the API proxy", asy
     const response = await fetch("http://127.0.0.1:" + address.port.toString() + "/api.ts");
 
     expect(response.status).toBe(200);
-    expect(await response.text()).toContain("export async function loadSamples");
+    expect(await response.text()).toContain("export async function loadFlags");
   } finally {
     await server.close();
   }

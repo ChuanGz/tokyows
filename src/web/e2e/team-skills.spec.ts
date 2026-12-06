@@ -19,7 +19,7 @@ async function serveEngine(page: Page, initial: string[]) {
   await page.route("**/api/**", async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
-    if (path === "/api/features") return route.fulfill({ json: { workflowPlayground: false, runHistory: false, home: false, flow: false, growth: false, office: false, pool: false, team: true, runs: false, knowledge: false, skills: false, work: false, connect: false, settings: false } });
+    if (path === "/api/features") return route.fulfill({ json: { project: { key: "ECOM", name: "Commerce System", root: "C:/ECOM", demo: false }, home: false, flow: false, growth: false, office: false, pool: false, team: true, runs: false, knowledge: false, skills: false, work: false, connect: false, settings: false } });
     if (path === "/api/skills") return route.fulfill({ json: library.map((skillId) => ({ skill: { skillId, version: 1 }, usedBy: [] })) });
     if (path === "/api/pool") return route.fulfill({ json: { current: { catalog: { providers: [{ name: "claude", enabled: true, models: ["m1"], efforts: ["low"] }], tiers: [] } }, quotas: [] } });
     if (path === "/api/team" && request.method() === "PUT") {

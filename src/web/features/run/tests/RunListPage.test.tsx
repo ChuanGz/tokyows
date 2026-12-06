@@ -10,8 +10,21 @@ afterEach(() => {
 
 const at = "2026-01-01T00:00:00Z";
 
-function serve(runs: unknown, start: () => Promise<Response> = () => Promise.resolve(Response.json({ succeeded: true, runId: "r9", message: "ok" }))) {
-  const fetchMock = vi.fn((_url: string, init?: RequestInit) => (init?.method === "POST" ? start() : Promise.resolve(Response.json(runs))));
+const project = {
+  project: { key: "ECOM", name: "Commerce System", root: "C:/ECOM", demo: false },
+  repositories: [{ key: "web", path: "C:/web", defaultBranch: "main", direct: true }, { key: "api", path: "C:/api", defaultBranch: "main", direct: true }],
+  workItems: { mode: "online", provider: "github", directory: "C:/ECOM/work-items", repository: null },
+  integrations: {},
+  teamLead: [],
+  changesPending: false,
+};
+
+function serve(runs: unknown, start: () => Promise<Response> = () => Promise.resolve(Response.json({ succeeded: true, runId: "r9", message: "ok" })), settings: unknown = null) {
+  const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+    if (init?.method === "POST") return start();
+    if (url === "/api/project") return Promise.resolve(settings === null ? new Response(null, { status: 404 }) : Response.json(settings));
+    return Promise.resolve(Response.json(runs));
+  });
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
@@ -41,7 +54,8 @@ describe("RunListPage", () => {
   it("opens the run it started", async () => {
     serve([]);
     render(<RunListPage />);
-    fireEvent.click(await screen.findByRole("button", { name: "Start run" }));
+    fireEvent.change(await screen.findByLabelText("Work item key"), { target: { value: "ECOM-01" } });
+    fireEvent.click(screen.getByRole("button", { name: "Start run" }));
     await waitFor(() => { expect(window.location.hash).toBe("#/runs/r9"); });
   });
 });
@@ -62,12 +76,26 @@ describe("StartRunForm", () => {
   it("shows the engine message or the thrown error", async () => {
     serve([], () => Promise.resolve(Response.json({ succeeded: false, runId: null, message: "Nope." })));
     render(<StartRunForm onStarted={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("Work item key"), { target: { value: "ECOM-01" } });
     fireEvent.click(screen.getByRole("button", { name: "Start run" }));
     expect(await screen.findByText("Nope.")).toBeDefined();
     cleanup();
     serve([], () => Promise.reject(new Error("offline")));
     render(<StartRunForm onStarted={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("Work item key"), { target: { value: "ECOM-01" } });
     fireEvent.click(screen.getByRole("button", { name: "Start run" }));
     expect(await screen.findByText("offline")).toBeDefined();
+  });
+
+  it("starts from the project's work item source and lets the operator pick a repository", async () => {
+    const fetchMock = serve([], undefined, project);
+    render(<StartRunForm onStarted={vi.fn()} />);
+    const repository = await screen.findByLabelText("Repository");
+    expect(screen.getByLabelText<HTMLSelectElement>("Source").value).toBe("github");
+    fireEvent.change(repository, { target: { value: "api" } });
+    fireEvent.change(screen.getByLabelText("Work item key"), { target: { value: "ECOM-02" } });
+    fireEvent.click(screen.getByRole("button", { name: "Start run" }));
+    await waitFor(() => { expect(fetchMock.mock.lastCall?.[1]?.method).toBe("POST"); });
+    expect(JSON.parse(fetchMock.mock.lastCall?.[1]?.body as string)).toMatchObject({ source: "github", key: "ECOM-02", repositoryKey: "api" });
   });
 });
