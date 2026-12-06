@@ -90,7 +90,7 @@ describe("PermissionsPanel", () => {
     const calls: { url: string; body: unknown }[] = [];
     vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => {
       if (init?.method === "POST") {
-        calls.push({ url, body: JSON.parse(String(init.body)) });
+        calls.push({ url, body: JSON.parse(init.body as string) });
         return Promise.resolve(Response.json({ succeeded: true, permission: null, message: "Recorded.", error: null }));
       }
       return Promise.resolve(Response.json({ permissions: [request, granted] }));
