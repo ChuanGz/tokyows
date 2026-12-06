@@ -1,0 +1,79 @@
+name: Scan fork PR
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Fork PR number
+        required: true
+        type: number
+      head:
+        description: Full commit ID reviewed by the maintainer
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      head: ${{ steps.pr.outputs.head }}
+      branch: ${{ steps.pr.outputs.branch }}
+    steps:
+      - id: pr
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pr }}
+          HEAD: ${{ inputs.head }}
+        run: |
+          [[ "$PR" =~ ^[1-9][0-9]*$ && "$HEAD" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]
+          branch=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" | jq -er \
+            --arg repo "$GITHUB_REPOSITORY" --arg head "$HEAD" '
+              select(.state == "open" and .base.ref == "main" and
+                     .base.repo.full_name == $repo and .head.sha == $head and
+                     .head.repo != null and .head.repo.full_name != $repo)
+              | .head.ref')
+          git check-ref-format "refs/heads/$branch"
+          printf 'head=%s\nbranch=%s\n' "$HEAD" "$branch" >> "$GITHUB_OUTPUT"
+
+  scan:
+    needs: validate
+    permissions:
+      contents: read
+    uses: ./.github/workflows/sonar-scanner.yml
+    with:
+      head: ${{ needs.validate.outputs.head }}
+      pr: ${{ inputs.pr }}
+      branch: ${{ needs.validate.outputs.branch }}
+
+  report:
+    needs: [validate, scan]
+    if: always() && needs.validate.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+      pull-requests: read
+    steps:
+      - name: Record the scan on the reviewed fork commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pr }}
+          HEAD: ${{ needs.validate.outputs.head }}
+          SCAN_RESULT: ${{ needs.scan.result }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" | jq -e --arg head "$HEAD" \
+            '.state == "open" and .base.ref == "main" and .head.sha == $head' > /dev/null
+          state=failure
+          if test "$SCAN_RESULT" = success; then state=success; fi
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$HEAD" \
+            -f state="$state" -f context="fork-sonar/$PR" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          test "$state" = success

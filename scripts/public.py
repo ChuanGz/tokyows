@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 ROOT_FILES = {
-    ".editorconfig", ".gitattributes", ".gitignore", ".gitmessage", ".node-version", ".sonarcloud.properties",
+    ".editorconfig", ".gitattributes", ".gitignore", ".gitmessage", ".node-version",
     "LICENSE", "NOTICE", "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "README.md",
     "SECURITY.md", "Directory.Build.props", "TokyoWS.slnx", "global.json",
 }

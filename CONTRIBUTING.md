@@ -22,13 +22,12 @@ shallow, and keep source code free of comments. Put behavior, decisions, and
 important branches in the relevant flow and docs. Record the purpose, selected version, and security and license
 checks for each new or changed dependency.
 
-A PR needs green security, quality, and automatic SonarCloud checks plus a score of at least
+A PR needs green security, quality, and SonarCloud checks plus a score of at least
 8/10. Score user value, scope, correctness, test evidence, and maintainability
 from 0 to 2 each. Value needs at least 1 point. Review applies to the exact head
 commit. Only the maintainer can record this score; a contributor or agent cannot
 approve their own PR. A new commit needs a new review and score.
-SonarCloud analyzes PRs without a contributor token or per-analysis approval;
-its automatic mode has partial C# support and does not import test coverage.
-Builds and tests still run in CI. GitHub may require approval to start workflows
-from external contributors, independently of SonarCloud analysis.
+The SonarScanner for .NET imports test coverage. For a fork PR, the maintainer
+runs the scanner on the reviewed commit and reruns CI to pick up the result.
+GitHub may separately require approval to start the secret-free fork CI run.
 See the [maintainer guide](docs/maintainers.md) for scoring and repository setup.

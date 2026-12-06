@@ -1,7 +1,6 @@
 /.github/ @ChuanGz
 /.githooks/ @ChuanGz
 /scripts/ @ChuanGz
-/.sonarcloud.properties @ChuanGz
 /Directory.Build.props @ChuanGz
 /src/web/eslint.config.mjs @ChuanGz
 /src/web/tsconfig.json @ChuanGz

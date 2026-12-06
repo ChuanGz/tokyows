@@ -117,13 +117,31 @@ class MaintainerReviewTests(unittest.TestCase):
         ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         for forbidden in ("secrets.", "pull_request_target", "workflow_run", "statuses: write", "AGENT_LOGIN", "PR_AUTHOR", "HEAD_REPO"):
             self.assertNotIn(forbidden, ci)
-        self.assertIn("checks: read", ci)
+        self.assertIn('github.event.pull_request.head.repo.full_name == github.repository', ci)
+        self.assertIn('fork-sonar/$PR', ci)
         self.assertIn("gitleaks", ci)
         self.assertIn("audit --audit-level=high", ci)
         self.assertIn("./scripts/verify", ci)
         self.assertIn("github.event.pull_request.head.sha || github.sha", ci)
         self.assertNotIn("actions/checkout", WORKFLOW)
         self.assertIn("github.triggering_actor == github.repository_owner", WORKFLOW)
+
+    def test_fork_scanner_requires_owner_and_separates_secret_from_status_writer(self):
+        workflows = ROOT / ".github/workflows"
+        fork = (workflows / "scan-fork.yml").read_text(encoding="utf-8")
+        scanner = (workflows / "sonar-scanner.yml").read_text(encoding="utf-8")
+        self.assertIn("workflow_dispatch:", fork)
+        self.assertIn("github.ref == 'refs/heads/main'", fork)
+        self.assertIn("github.actor == github.repository_owner", fork)
+        self.assertIn("github.triggering_actor == github.repository_owner", fork)
+        self.assertIn(".head.sha == $head", fork)
+        report = fork.split("  report:", 1)[1]
+        self.assertIn("statuses: write", report)
+        self.assertNotIn("actions/checkout", report)
+        self.assertNotIn("secrets.", report)
+        self.assertIn("environment: sonar-analysis", scanner)
+        self.assertIn("secrets.SONAR_TOKEN", scanner)
+        self.assertNotIn("statuses: write", scanner)
 
 
 if __name__ == "__main__":

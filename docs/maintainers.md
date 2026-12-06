@@ -38,30 +38,24 @@ required server checks and maintainer review remain essential.
    `pull_request_target` or `workflow_run` to execute contributor code with
    secrets or write credentials. GitHub's approval of a fork workflow run is
    separate from review, scoring, and SonarCloud analysis.
-3. Bind the public project to SonarCloud and enable **Administration > Analysis
-   Method > Automatic Analysis**. Install/authorize the SonarCloud GitHub App for
-   this repository and enable PR analysis. This is a one-time service setting;
-   each analysis then runs without a maintainer click. The CI `sonar` job polls
-   GitHub with only `contents: read` and `checks: read`, accepts only a successful
-   `SonarCloud Code Analysis` check from the `sonarcloud` app on the exact head,
-   and fails for a red, skipped, cancelled, absent, or timed-out result. An API
-   error also fails the check. No Sonar token, protected environment, build, or
-   contributor-provided artifact is needed by the analysis integration.
-4. Automatic Analysis has partial C# support and does not import test coverage
-   or external analyzer reports. The owner selected this tradeoff to support
-   unattended fork analysis without exposing secrets. Keep the existing CI
-   builds, tests, source rules, locked dependency restores, NuGet auditing,
-   npm auditing, and Gitleaks. Configure a failing Sonar quality gate compatible
-   with automatic analysis; verify its result using a clean synthetic PR.
-   Remove/revoke the unused `SONAR_TOKEN` and retire the `sonar-analysis`
-   environment when no other workflow uses them. Do not move that token to a
-   repository secret. `SONAR_ORG` and `SONAR_PROJECT` are no longer needed by CI.
+3. Use CI-based analysis in SonarCloud. Disable Automatic Analysis if enabled.
+   Keep the existing `SONAR_ORG` and `SONAR_PROJECT` variables and the scoped
+   `SONAR_TOKEN` secret in the `sonar-analysis` environment. Require a
+   maintainer to approve access after reviewing the exact commit, including
+   workflow files, build scripts, dependencies, and tests. The scanner restores
+   C# analysis and imports Python, .NET, and frontend coverage.
+4. The scanner runs from CI for upstream PRs and pushes to main. For a fork,
+   review its head, then run **Actions > Scan fork PR > Run workflow** on
+   `main` with the PR number and full head ID. The workflow validates that
+   the fork PR is open and still points to that commit. Approve the protected
+   environment for that reviewed commit. Once the scan passes, rerun the PR
+   CI so its `sonar` job reads the recorded result. Each new head needs a new
+   scan. The report job publishes the result from a fresh runner without
+   checking out PR code.
 5. Protect `main` with required PRs, at least one maintainer approval, approval
    of the latest push, stale approval dismissal, resolved conversations, and
    code-owner review of gate changes. Require `security`, `quality`, `sonar`,
-   and `maintainer-score` from GitHub Actions. Also require the native
-   `SonarCloud Code Analysis` check from the installed SonarCloud integration;
-   this prevents a PR from replacing the polling script with a false success.
+   and `maintainer-score` from GitHub Actions.
    Keep strict up-to-date checks, deletion protection, and force-push blocking.
    Contributors and agents must not change rulesets or write commit statuses.
 6. Keep bypass authority with the human maintainer only and set it to **For
@@ -78,21 +72,17 @@ inspection of **TokyoWS review and quality gates** (ID `28807170`) on
 
 | Setting | Observed | Required |
 | --- | --- | --- |
-| Required checks | `security`, `quality`, `sonar` | Add `maintainer-score` from GitHub Actions and native `SonarCloud Code Analysis` from SonarCloud. |
+| Required checks | `security`, `quality`, `sonar` | Add `maintainer-score` from GitHub Actions. |
 | Required approving reviews | 0 | Require at least 1 maintainer approval. |
 | Last push approval / code-owner review | Both false | Enable both; retain stale approval dismissal and resolved conversations. |
 | Main bypass | Admin role and agent app use `always` | Confirm the owner's PR-only change is effective; retain human PR-only bypass and remove the agent app from main bypass. |
 | Agent branch ownership | Active ruleset `28807656` restricts creation/update of `agent/*` and `agent/**/*` to owner/app | Preserve unchanged. |
-| SonarCloud service | Automatic Analysis has not been verified from this checkout | Enable it once, confirm the app check name/source, and rerun CI on the current head. |
 
 The API snapshot conflicts with the reported PR-only bypass change. Verify the
 current effective rules in GitHub before merging. Until the missing requirements
 are enabled, repository code alone cannot guarantee that every external PR
 receives maintainer review. Even after setup, authorized human bypass remains
 an explicit exception; it must never be granted to contributors or agents.
-The Sonar gate deliberately fails until Automatic Analysis produces a result.
-If the installed app uses a different check name, verify its identity and update
-the poller and required check together; never accept arbitrary check producers.
 
 ## Score a PR
 
@@ -115,10 +105,10 @@ Do not approve this change with an automated self-assigned score.
 
 Run `python -m unittest discover -s scripts -p 'test_*.py'` and `./scripts/verify`.
 Regression tests use temporary Git repositories and synthetic API responses to
-exercise community identities/trailers, private-data rejection, exact-head Sonar
-results, and the trusted scoring workflow. Run real Gitleaks on staged content
+exercise community identities/trailers, private-data rejection, Sonar workflow
+permissions, and the trusted scoring workflow. Run real Gitleaks on staged content
 and full history before publishing. After service setup, also verify a real fork
-PR: CI runs without secrets, Sonar reports the same head, and merge remains
+PR: CI runs without secrets, the maintainer scan reports the same head, and merge remains
 blocked until the maintainer approves and records at least 8/10. Repeat with a
 new push to prove an old score does not satisfy the gate. Local fixtures do not
 prove that live GitHub settings enforce these requirements.

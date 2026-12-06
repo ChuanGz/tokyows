@@ -52,24 +52,43 @@ jobs:
       - run: ./scripts/verify
 
   sonar:
-    needs: quality
+    needs: [quality, sonar-scanner]
     if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: read
-      checks: read
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+      statuses: read
     steps:
       - name: Require successful quality checks
         env:
           QUALITY_RESULT: ${{ needs.quality.result }}
         run: test "$QUALITY_RESULT" = success
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Await automatic SonarCloud quality gate
+      - name: Require the scanner to pass
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          SONAR_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: ./scripts/sonar
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR: ${{ github.event.pull_request.number }}
+          SCANNER_RESULT: ${{ needs.sonar-scanner.result }}
+          FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+        run: |
+          if test "$FORK" = true; then
+            gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$HEAD/statuses" |
+              jq -se --arg context "fork-sonar/$PR" '
+                [ .[][] | select(.context == $context and .creator.login == "github-actions[bot]") ]
+                | first | .state == "success"
+              ' || {
+                echo "Run Scan fork PR on main for this head, then rerun CI."
+                exit 1
+              }
+          else
+            test "$SCANNER_RESULT" = success
+          fi
+
+  sonar-scanner:
+    needs: quality
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    uses: ./.github/workflows/sonar-scanner.yml
+    with:
+      head: ${{ github.event.pull_request.head.sha || github.sha }}
