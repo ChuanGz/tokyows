@@ -11,23 +11,23 @@ on:
         description: Exact reviewed commit SHA
         required: true
       value:
-        description: User value (0–2)
+        description: User value (0-2)
         required: true
         type: number
       scope:
-        description: Scope (0–2)
+        description: Scope (0-2)
         required: true
         type: number
       correctness:
-        description: Correctness (0–2)
+        description: Correctness (0-2)
         required: true
         type: number
       evidence:
-        description: Evidence (0–2)
+        description: Evidence (0-2)
         required: true
         type: number
       maintenance:
-        description: Maintainability (0–2)
+        description: Maintainability (0-2)
         required: true
         type: number
 
@@ -43,7 +43,6 @@ jobs:
     timeout-minutes: 5
     env:
       GH_TOKEN: ${{ github.token }}
-      AGENT_LOGIN: ${{ vars.AGENT_LOGIN }}
       PR: ${{ inputs.pr }}
       HEAD: ${{ inputs.head }}
       VALUE: ${{ inputs.value }}
@@ -55,31 +54,63 @@ jobs:
       - name: Record review against the exact head
         shell: bash
         run: |
-          set -euo pipefail
-          [[ "$PR" =~ ^[1-9][0-9]*$ && "$HEAD" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]
-          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" | jq -e \
-            --arg repo "$GITHUB_REPOSITORY" --arg head "$HEAD" --arg agent "$AGENT_LOGIN" \
-            --arg owner "$GITHUB_REPOSITORY_OWNER" \
-            '.state == "open" and .base.ref == "main" and .head.sha == $head and
-             .head.repo.full_name == $repo and
-             (.user.login == $owner or ($agent != "" and .user.login == $agent))' > /dev/null
-          body=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .body)
-          python3 -c '
-          import re, sys
-          body = sys.stdin.read()
-          headings = {"Issue", "Value and impact", "Flow", "Evidence", "Rollback", "Project tables"}
-          present = set(re.findall(r"^## ([^\n]+)", body, re.M))
-          if not headings <= present or not re.search(r"\b(?:fixes|closes|resolves)\s+#[1-9]\d*\b", body, re.I):
-              sys.exit("Fill in the PR template and link the accepted issue.")
-          if not re.search(r"```mermaid\s*\n", body) or "Observable result" in body:
-              sys.exit("Supply the real feature flow diagram.")
-          ' <<< "$body"
-          for score in "$VALUE" "$SCOPE" "$CORRECTNESS" "$EVIDENCE" "$MAINTENANCE"; do
-            [[ "$score" =~ ^[012]$ ]]
-          done
-          total=$((VALUE + SCOPE + CORRECTNESS + EVIDENCE + MAINTENANCE))
-          state=failure
-          if (( VALUE > 0 && total >= 8 )); then state=success; fi
-          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$HEAD" \
-            -f state="$state" -f context=maintainer-score -f description="Maintainer score: $total/10"
-          test "$state" = success
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import urllib.request
+
+
+          def api(method, path, payload=None):
+              request = urllib.request.Request(
+                  f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/{path}",
+                  data=None if payload is None else json.dumps(payload).encode(),
+                  headers={
+                      "Authorization": f"Bearer {os.environ['GH_TOKEN']}",
+                      "Accept": "application/vnd.github+json",
+                      "Content-Type": "application/json",
+                      "X-GitHub-Api-Version": "2022-11-28",
+                  },
+                  method=method,
+              )
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  return json.load(response)
+
+
+          def main():
+              owner = os.environ["GITHUB_REPOSITORY_OWNER"]
+              if (os.environ["GITHUB_REF"] != "refs/heads/main"
+                      or os.environ["GITHUB_ACTOR"] != owner
+                      or os.environ["GITHUB_TRIGGERING_ACTOR"] != owner):
+                  raise SystemExit("Only the maintainer may score from main, including reruns.")
+              pr, head = os.environ["PR"], os.environ["HEAD"]
+              if not re.fullmatch(r"[1-9][0-9]*", pr) or not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", head):
+                  raise SystemExit("Expected a PR number and full reviewed commit ID.")
+              pull = api("GET", f"pulls/{pr}")
+              if (pull["state"] != "open" or pull["base"]["ref"] != "main"
+                      or pull["base"]["repo"]["full_name"] != os.environ["GITHUB_REPOSITORY"]
+                      or pull["head"]["sha"] != head):
+                  raise SystemExit("Review must target the current head of an open PR to this repository's main.")
+              body = pull.get("body") or ""
+              headings = {"Issue", "Value and impact", "Flow", "Evidence", "Rollback", "Project tables"}
+              present = set(re.findall(r"^## ([^\n]+)", body, re.M))
+              if not headings <= present or not re.search(r"\b(?:fixes|closes|resolves)\s+#[1-9]\d*\b", body, re.I):
+                  raise SystemExit("Fill in the PR template and link the accepted issue.")
+              if not re.search(r"```mermaid\s*\n", body) or "Observable result" in body:
+                  raise SystemExit("Supply the real feature flow diagram.")
+              scores = [os.environ[key] for key in ("VALUE", "SCOPE", "CORRECTNESS", "EVIDENCE", "MAINTENANCE")]
+              if any(score not in ("0", "1", "2") for score in scores):
+                  raise SystemExit("Each review score must be 0, 1, or 2.")
+              total = sum(map(int, scores))
+              state = "success" if int(scores[0]) > 0 and total >= 8 else "failure"
+              api("POST", f"statuses/{head}", {
+                  "state": state,
+                  "context": "maintainer-score",
+                  "description": f"Maintainer score: {total}/10",
+              })
+              if state != "success":
+                  raise SystemExit("A score of at least 8/10 and positive user value are required.")
+
+
+          main()
+          PY

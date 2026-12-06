@@ -1,0 +1,110 @@
+name: Scan fork PR
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Fork PR number
+        required: true
+        type: number
+      head:
+        description: Full commit ID reviewed by the maintainer
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      head: ${{ steps.pr.outputs.head }}
+      branch: ${{ steps.pr.outputs.branch }}
+    steps:
+      - id: pr
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pr }}
+          HEAD: ${{ inputs.head }}
+        run: |
+          [[ "$PR" =~ ^[1-9][0-9]*$ && "$HEAD" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]
+          branch=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" | jq -er \
+            --arg repo "$GITHUB_REPOSITORY" --arg head "$HEAD" '
+              select(.state == "open" and .base.ref == "main" and
+                     .base.repo.full_name == $repo and .head.sha == $head and
+                     .head.repo != null and .head.repo.full_name != $repo)
+              | .head.ref')
+          git check-ref-format "refs/heads/$branch"
+          printf 'head=%s\nbranch=%s\n' "$HEAD" "$branch" >> "$GITHUB_OUTPUT"
+
+  scan:
+    needs: validate
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: sonar-analysis
+    steps:
+      - name: Check Sonar token configuration
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          if test -z "$SONAR_TOKEN"; then
+            echo "::error::SONAR_TOKEN is unavailable. Check the sonar-analysis environment secret and its access settings."
+            exit 1
+          fi
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ needs.validate.outputs.head }}
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          global-json-file: global.json
+      - name: Install Gitleaks for hook regression tests
+        run: |
+          ./scripts/install-gitleaks "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Run Sonar quality gate
+        env:
+          SONAR_ORG: ${{ vars.SONAR_ORG }}
+          SONAR_PROJECT: ${{ vars.SONAR_PROJECT }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_PR: ${{ inputs.pr }}
+          SONAR_PR_BRANCH: ${{ needs.validate.outputs.branch }}
+        run: ./scripts/sonar
+
+  report:
+    needs: [validate, scan]
+    if: always() && needs.validate.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+      pull-requests: read
+    steps:
+      - name: Record the scan on the reviewed fork commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pr }}
+          HEAD: ${{ needs.validate.outputs.head }}
+          SCAN_RESULT: ${{ needs.scan.result }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" | jq -e --arg head "$HEAD" \
+            '.state == "open" and .base.ref == "main" and .head.sha == $head' > /dev/null
+          state=failure
+          if test "$SCAN_RESULT" = success; then state=success; fi
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$HEAD" \
+            -f state="$state" -f context="fork-sonar/$PR" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          test "$state" = success

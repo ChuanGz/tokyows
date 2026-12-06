@@ -18,6 +18,9 @@ flowchart LR
 ## Evidence
 
 Record the command or scenario, actual result, and important branches covered.
+For contribution or security changes, include accepted human/agent and fork
+scenarios, blocked secrets/private data, and proof that only the maintainer can
+score the current head. Record SonarCloud results or pending setup explicitly.
 
 ## Rollback
 

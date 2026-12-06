@@ -1,6 +1,10 @@
 #!/bin/sh
 set -eu
 while read -r local_ref local_oid remote_ref remote_oid; do
+    if test "$remote_ref" = refs/heads/main; then
+        echo 'Open a pull request to main; direct pushes are not permitted.' >&2
+        exit 1
+    fi
     case "$local_ref" in
         '(delete)') continue ;;
         refs/heads/*) ;;

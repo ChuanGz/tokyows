@@ -9,7 +9,14 @@ esac
 
 case "${1:-}" in
     message)
-        "$python_command" scripts/public.py message
+        message_file=$(mktemp)
+        trap 'rm -f "$message_file"' EXIT
+        cat > "$message_file"
+        "$python_command" scripts/public.py message < "$message_file"
+        gitleaks stdin --redact=100 --no-banner --log-level=error < "$message_file"
+        ;;
+    identity)
+        "$python_command" scripts/public.py identity
         ;;
     staged)
         "$python_command" scripts/public.py staged
@@ -20,9 +27,10 @@ case "${1:-}" in
         git_oid=$(git rev-parse --verify --end-of-options "$git_ref^{commit}")
         "$python_command" scripts/public.py history "$git_oid"
         gitleaks git --log-opts="$git_oid" --redact=100 --no-banner --log-level=error
+        git log --format=fuller --no-patch "$git_oid" -- | gitleaks stdin --redact=100 --no-banner --log-level=error
         ;;
     *)
-        echo 'Usage: scripts/check-public message|staged|history [ref]' >&2
+        echo 'Usage: scripts/check-public message|identity|staged|history [ref]' >&2
         exit 2
         ;;
 esac
