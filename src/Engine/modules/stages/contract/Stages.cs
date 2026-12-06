@@ -49,6 +49,8 @@ public sealed record AttemptRecord(
     DateTimeOffset? StartedAt,
     DateTimeOffset? FinishedAt);
 
+public sealed record StageReport(string FileName, string StagePrefix, string Content, DateTimeOffset UpdatedAt);
+
 public sealed record AgentActivity(string AgentLabel, string RoleKey, string RunId, string StageKey, int StageNumber, string StageName, string? Area, AttemptState State, string? Summary, DateTimeOffset UpdatedAt);
 
 public interface IStages
