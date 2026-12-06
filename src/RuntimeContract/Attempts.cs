@@ -128,6 +128,8 @@ public sealed record AttemptResult(
 {
     public IReadOnlyList<PermissionNeed> PermissionNeeds { get; init; } = [];
 
+    public IReadOnlyList<string> PlannedFiles { get; init; } = [];
+
     public static AttemptResult Error(string message, IReadOnlyList<UsageRecord>? usage = null) => new(
     AttemptStatus.Errored,
     message,

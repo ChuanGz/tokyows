@@ -275,6 +275,11 @@ internal sealed class ContextAssembler(IHandoffs handoffs, IDecisions decisions,
             text.Append("\nAffected areas: ").Append(string.Join(", ", result.AffectedAreas));
         }
 
+        if (result.PlannedFiles.Count > 0)
+        {
+            text.Append("\nPlanned files: ").Append(string.Join(", ", result.PlannedFiles));
+        }
+
         if (!string.IsNullOrWhiteSpace(result.InterfaceReference))
         {
             text.Append("\n\nShared interface reference:\n").Append(ContextCompactor.Clip(result.InterfaceReference, maxLength));

@@ -10,7 +10,7 @@ using TokyoWS.Runtime.Contract;
 
 namespace TokyoWS.Engine.Modules.Stages.Domain;
 
-internal sealed record AttemptJob(AttemptRequest Request, WorkspaceLease? Lease, string? KnowledgeQuery);
+internal sealed record AttemptJob(AttemptRequest Request, WorkspaceLease? Lease, string? KnowledgeQuery, IReadOnlyList<string>? PlannedFiles = null);
 
 internal sealed record AttemptJobResult(AttemptResult Result, string? Diff);
 
@@ -80,7 +80,8 @@ internal sealed class AttemptJobHandler(
 
         var lease = run.WorkspacePath is null ? null : new WorkspaceLease(run.Id, run.RepositoryKey, run.WorkspacePath, run.WorkspaceBase ?? string.Empty);
         var knowledgeQuery = stage.OutputKind == OutputKind.Analysis ? run.WorkItem.Title : null;
-        return new AttemptJob(request, lease, knowledgeQuery);
+        var planned = stage.OutputKind == OutputKind.Implementation ? await PlannedFilesAsync(session, run) : null;
+        return new AttemptJob(request, lease, knowledgeQuery, planned);
     }
 
     protected override async Task<AttemptJobResult> ExecuteAsync(AttemptJob input, CancellationToken cancellationToken)
@@ -93,14 +94,22 @@ internal sealed class AttemptJobHandler(
         }
 
         var result = await runner.RunAsync(request, cancellationToken);
+        var checks = new List<Finding?>();
         string? diff = null;
         if (result.Status == AttemptStatus.Completed && request.OutputKind == OutputKind.Implementation && input.Lease is not null)
         {
             var changes = await workspace.GetChangesAsync(input.Lease, cancellationToken);
             diff = changes.IsSuccess ? ContextCompactor.FilterDiff(changes.Value ?? string.Empty) : $"The diff could not be read: {changes.Error}";
+            checks.Add(changes.IsSuccess ? ScopeChecks.OutsidePlan(input.PlannedFiles ?? [], changes.Value ?? string.Empty) : null);
         }
 
-        return new AttemptJobResult(result, diff);
+        if (result.Status == AttemptStatus.Completed && request.WorkspacePath is not null && request.OutputKind is OutputKind.Implementation or OutputKind.Verification or OutputKind.Review)
+        {
+            checks.Add(ScopeChecks.MissingEvidencePaths(request.WorkspacePath, result));
+        }
+
+        var findings = checks.OfType<Finding>().ToList();
+        return new AttemptJobResult(findings.Count == 0 ? result : result with { Findings = [.. result.Findings, .. findings] }, diff);
     }
 
     protected override Task CompleteAsync(DbSession session, Job job, AttemptJob input, AttemptJobResult output) =>
@@ -108,6 +117,18 @@ internal sealed class AttemptJobHandler(
 
     public override Task AbandonAsync(DbSession session, Job job, string reason) =>
         applier.ApplyAsync(session, job.RefId, AttemptResult.Error($"The attempt failed repeatedly: {reason}"), null);
+
+    private async Task<IReadOnlyList<string>> PlannedFilesAsync(DbSession session, RunRecord run)
+    {
+        var design = scheduler.FlowFor(run).Stages.FirstOrDefault(stage => stage.OutputKind == OutputKind.Design);
+        if (design is null)
+        {
+            return [];
+        }
+
+        var outputs = await StageStore.LatestCompletedOutputAsync(session, run.Id, design.Key);
+        return [.. outputs.SelectMany(output => output.Result!.PlannedFiles).Distinct(StringComparer.Ordinal)];
+    }
 
     private static ContextSection KnowledgeSection(KnowledgeSearch search) =>
         new("Related knowledge", ContextCompactor.FormatKnowledge(search));

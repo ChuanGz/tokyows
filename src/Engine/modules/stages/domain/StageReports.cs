@@ -140,6 +140,14 @@ internal static partial class StageReports
             md.AppendLine();
         }
 
+        if (result.PlannedFiles.Count > 0)
+        {
+            md.AppendLine("## Planned Files");
+            md.AppendLine();
+            md.AppendLine(string.Join(", ", result.PlannedFiles.Select(path => $"`{path}`")));
+            md.AppendLine();
+        }
+
         if (!string.IsNullOrWhiteSpace(result.InterfaceReference))
         {
             md.AppendLine("## Shared Interface Reference");
