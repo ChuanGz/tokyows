@@ -44,6 +44,7 @@ import type {
   Proposal,
   ProposalChange,
 } from "./types";
+import { writeHeaders } from "./writeHeaders";
 
 export class EngineError extends Error {
   constructor(
@@ -65,7 +66,7 @@ async function get<T>(path: string): Promise<T> {
 async function command(path: string, body: unknown): Promise<ControlResult> {
   const response = await fetch(path, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    headers: writeHeaders(),
     body: JSON.stringify(body),
   });
   try {
@@ -78,7 +79,7 @@ async function command(path: string, body: unknown): Promise<ControlResult> {
 async function save<T>(path: string, body: unknown, method: "PUT" | "POST" = "PUT"): Promise<VersionResult<T>> {
   const response = await fetch(path, {
     method,
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    headers: writeHeaders(),
     body: JSON.stringify(body),
   });
   try {
@@ -91,7 +92,7 @@ async function save<T>(path: string, body: unknown, method: "PUT" | "POST" = "PU
 async function post<T>(path: string, body: unknown): Promise<T> {
   const response = await fetch(path, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    headers: writeHeaders(),
     body: JSON.stringify(body),
   });
   if (!response.ok) {

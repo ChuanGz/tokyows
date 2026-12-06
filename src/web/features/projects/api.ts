@@ -1,4 +1,5 @@
 import type { ProjectSummary } from "../../api";
+import { writeHeaders } from "../../engine-client/writeHeaders";
 
 export interface RegisteredProject {
   key: string;
@@ -98,7 +99,7 @@ export class ProjectError extends Error {}
 async function send<T>(path: string, method: string, body?: unknown): Promise<T> {
   const response = await fetch(path, {
     method,
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    headers: writeHeaders(),
     body: body === undefined ? null : JSON.stringify(body),
   });
   const text = await response.text();
