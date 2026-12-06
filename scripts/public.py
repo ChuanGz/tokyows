@@ -3,26 +3,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-PUBLIC_METADATA_EXCEPTIONS = {
-    # Public license root.
-    "24076c73f16be925dfa7e5fe5ce7f3ce79278c996e21695fd00bf06e72cf1852",
-    # GitHub-generated merge of PR #4, already published on main.
-    "ac4a3a91dcb83ec0798cc72a0025bb8e81bdfb47cf6a8e1c9d8ffe9d726926e4",
-    # GitHub-generated merge of PR #5, already published on agent/full-migration.
-    "eb5696198c94846faf964f5dcc33bb881422b7ef042fb88b4224d45ccfb89b66",
-    # GitHub-generated merge of PR #6, already published on main.
-    "90ac6eb93c4459829e19582daa127e0340e94b469c4f52784589f4e27733623c",
-    # GitHub-generated merge of PR #8, already published on main.
-    "e1f9c267489cba3c6866b86ef37e85031418ebe08b47f71ab77061a6e3bdefdf",
-    # GitHub-generated merge of PR #13, already published on main.
-    "8af7dbb02f334689d50742eac0ba4a5695fa92dda00169dc0e8629d56a615f95",
-    # GitHub-generated merge of PR #20, already published on main.
-    "759322bf6ec25b8f73554298e4efc3076f9355eb6660e19b368f4acf6c5e4e91",
-}
-GITHUB_MERGE_COMMITTER = ("GitHub", "noreply@github.com")
-
 ROOT_FILES = {
-    ".editorconfig", ".gitattributes", ".gitignore", ".gitmessage", ".node-version",
+    ".editorconfig", ".gitattributes", ".gitignore", ".gitmessage", ".node-version", ".sonarcloud.properties",
     "LICENSE", "NOTICE", "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "README.md",
     "SECURITY.md", "Directory.Build.props", "TokyoWS.slnx", "global.json",
 }
@@ -52,11 +34,6 @@ BODY_RULES = [
     re.compile(rb"(?i)\b(?:password|passwd|pwd|api[_-]?key|token|secret)\b[\"']?\s*[:=]\s*[\"'][^\"'\s]{6,}[\"']"),
 ]
 TITLE = re.compile(r"(?:build|chore|ci|docs|feat|fix|perf|refactor|revert|test)\([a-z][a-z0-9-]*\): [^\n]{5,72}")
-PUBLIC_IDENTITIES = {
-    ("ChuanGz", "11769112+ChuanGz@users.noreply.github.com"),
-    ("TokyoWS Agent", "tokyows-agent@users.noreply.github.com"),
-    ("tokyows-repo-agent[bot]", "365116892+tokyows-repo-agent[bot]@users.noreply.github.com"),
-}
 
 
 def git(*args):
@@ -128,8 +105,6 @@ def check_message(message, terms):
     lines = message.decode().splitlines()
     if not lines or not TITLE.fullmatch(lines[0]):
         fail("commit subject must use type(scope): outcome")
-    if any(line.startswith(("Co-authored-by:", "Signed-off-by:")) for line in lines):
-        fail("commit trailers must not publish personal identity")
 
 
 def main():
@@ -137,6 +112,10 @@ def main():
     terms = private_terms()
     if command == "message":
         check_message(sys.stdin.buffer.read(), terms)
+        return
+    if command == "identity":
+        for variable in ("GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT"):
+            check_content(git("var", variable), terms)
         return
     if command == "staged":
         check_tree(git("ls-files", "--stage", "-z"), terms, set(), indexed=True)
@@ -152,16 +131,16 @@ def main():
     seen = set()
     for commit in commits.decode().splitlines():
         check_tree(git("ls-tree", "-rz", commit), terms, seen)
-        if commit in PUBLIC_METADATA_EXCEPTIONS:
-            continue
         info = git("show", "-s", "--format=%an%x00%ae%x00%cn%x00%ce%x00%P%x00%B", commit)
         author, author_email, committer, committer_email, parents, message = info.split(b"\0", 5)
-        if (author.decode(), author_email.decode()) not in PUBLIC_IDENTITIES:
-            fail("commit author is outside the public allowlist")
-        committer_identity = (committer.decode(), committer_email.decode())
-        is_github_merge = len(parents.split()) == 2 and committer_identity == GITHUB_MERGE_COMMITTER
-        if committer_identity not in PUBLIC_IDENTITIES and not is_github_merge:
-            fail("committer is outside the public allowlist")
+        check_content(b"\n".join((author, author_email, committer, committer_email, message)), terms)
+        subject = message.partition(b"\n")[0]
+        is_initial = not parents.strip() and subject == b"Initial commit"
+        is_standard_merge = len(parents.split()) >= 2 and re.fullmatch(
+            rb"Merge (?:pull request #[1-9][0-9]* from [^\s]+|(?:remote-tracking )?branch .+|tag .+)", subject
+        )
+        if is_initial or is_standard_merge:
+            continue
         check_message(message, terms)
 
 

@@ -4,7 +4,7 @@
 
 | Feature | User outcome | Toggle and flow |
 | --- | --- | --- |
-| Repository checks | Maintainers can review a clean candidate before it leaves their machine. | [Maintainer guide](maintainers.md) |
+| Repository checks | Developers and AI agents can contribute from forks; security, quality, automatic SonarCloud analysis, and maintainer scoring protect publication. | [Contribution flow](../CONTRIBUTING.md), [maintainer guide](maintainers.md) |
 | Workflow engine | Run work items through flow stages with agents, gates, retries, and evidence. | [Architecture](architecture.md) |
 | Agent runtime | Run agent attempts through the CLI found on the machine, inside a sandbox with build and test tools. | [Model defaults](configuration.md#model-defaults) |
 | Connectors | Read local or Jira work items, prepare repository workspaces, and notify Webex. | [Settings](configuration.md#settings) |
@@ -66,7 +66,7 @@
 | Node types | @types/node 22.20.7 | Type-check the Vite server regression test against Node 22. |
 | Browser E2E | Playwright Test 1.65.2 (Apache-2.0), dev dependency only | Verify browser flows such as Team skills assignment, the same tool the Verifier core requires. Selected as the current release; `npm audit --audit-level=high` reports no advisories; installed with `--ignore-scripts` and the browser is downloaded separately. Its specs mock the engine API and prove UI behavior only, not persistence. |
 | UI unit tests | Vitest and V8 coverage 5.1.2, jsdom 31.0.1, Testing Library React 16.3.3 and DOM 10.4.2 | Run browser-shaped tests and supply LCOV evidence. The chosen versions pass the dependency audit. |
-| SonarScanner for .NET | 12.1.0 | Build-integrated C# and TypeScript analysis with a failing quality gate. |
+| SonarCloud analysis | Automatic Analysis, service managed | Analyze upstream and fork PRs without exposing analysis tokens. C# support is partial and coverage is not imported; CI still builds and tests. The `sonar` job requires a successful result from the SonarCloud app on the exact commit. |
 | .NET test tooling | Test SDK 18.0.1, xUnit 2.9.3, VS adapter 3.1.5, Coverlet 10.1.1 | Run portable assertions and send OpenCover evidence to CI. |
 | HTTP test host | Microsoft.AspNetCore.Mvc.Testing 10.0.15 | Exercise real endpoints and feature flag behavior. |
 | Gitleaks | 8.30.1 | Git history and staged scanning with redacted findings. |
@@ -80,6 +80,8 @@
 | Use the commit template | `git config commit.template .gitmessage` |
 | Check a staged candidate | `./scripts/check-public staged` |
 | Check every committed snapshot | `./scripts/check-public history` |
+| Verify contribution and review gates | `python -m unittest discover -s scripts -p 'test_*.py'` |
+| Await automatic SonarCloud analysis | CI runs `./scripts/sonar` with a read-only GitHub token and the exact head ID; no Sonar token or approval is needed. |
 | Verify source, comments, and build checks | `./scripts/verify` |
 | Verify the core workflow | `dotnet test --configuration Release` |
 | Start the local workbench API | `./scripts/start-workbench` |

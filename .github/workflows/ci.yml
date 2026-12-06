@@ -15,16 +15,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
-      - name: Reject code from unapproved PR sources
-        if: github.event_name == 'pull_request'
-        env:
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
-          REPO_OWNER: ${{ github.repository_owner }}
-          AGENT_LOGIN: ${{ vars.AGENT_LOGIN }}
-        run: |
-          test "$HEAD_REPO" = "$GITHUB_REPOSITORY"
-          [[ "$PR_AUTHOR" == "$REPO_OWNER" || ( -n "$AGENT_LOGIN" && "$PR_AUTHOR" == "$AGENT_LOGIN" ) ]]
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           fetch-depth: 0
@@ -42,8 +32,6 @@ jobs:
 
   quality:
     needs: security
-    outputs:
-      has_solution: ${{ steps.scope.outputs.has_solution }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -57,35 +45,27 @@ jobs:
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
         with:
           global-json-file: global.json
-      - id: scope
-        run: |
-          if test -f TokyoWS.slnx; then
-            echo "has_solution=true" >> "$GITHUB_OUTPUT"
-          fi
       - run: ./scripts/verify
 
   sonar:
     needs: quality
-    if: github.event_name == 'pull_request' || needs.quality.outputs.has_solution == 'true'
-    environment: sonar-analysis
+    if: always()
+    permissions:
+      contents: read
+      checks: read
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - name: Require successful quality checks
+        env:
+          QUALITY_RESULT: ${{ needs.quality.result }}
+        run: test "$QUALITY_RESULT" = success
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          fetch-depth: 0
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
-        with:
-          global-json-file: global.json
-      - name: Run Sonar quality gate
+      - name: Await automatic SonarCloud quality gate
         env:
-          SONAR_ORG: ${{ vars.SONAR_ORG }}
-          SONAR_PROJECT: ${{ vars.SONAR_PROJECT }}
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          SONAR_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: ./scripts/sonar

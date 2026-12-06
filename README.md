@@ -3,6 +3,8 @@
 TokyoWS is an agent workflow reference shared for learning and reuse under Apache-2.0.
 Individuals and teams are welcome to use it, report reproducible problems, and
 suggest improvements through [the contribution workflow](CONTRIBUTING.md).
+External developers and AI agents can contribute code through fork pull requests,
+with maintainer review, quality checks, and security checks required.
 
 The project is provided as is, without a commitment to support, maintenance, or
 bug fixes. You are responsible for evaluating and operating your own deployment.
