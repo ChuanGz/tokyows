@@ -229,7 +229,7 @@ class PublicGuardTests(unittest.TestCase):
         for filename in ("scripts/check-public", "scripts/public.py", f".githooks/{name}"):
             target = self.root / filename
             target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(ROOT / filename, target)
+            shutil.copy2(ROOT / filename, target)
         temp = self.root / ".local/tmp"
         temp.mkdir(parents=True, exist_ok=True)
         result = subprocess.run(
