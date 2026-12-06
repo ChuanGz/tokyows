@@ -13,6 +13,6 @@ public sealed class EnvironmentDoctorTests
 
         Assert.NotEmpty(report.Checks);
         Assert.Contains(report.Checks, check => check.Category == "tools" && check.Name == ".NET SDK");
-        Assert.Contains(report.Checks, check => check.Category == "workspace" && check.Name == "Flow file" && check.Status == CheckStatus.Ok);
+        Assert.Contains(report.Checks, check => check.Category == "project" && check.Name == "Project database" && check.Status == CheckStatus.Ok);
     }
 }

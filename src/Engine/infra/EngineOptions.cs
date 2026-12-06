@@ -4,9 +4,9 @@ public sealed class EngineOptions
 {
     public required string DatabasePath { get; init; }
 
-    public required string FlowFile { get; init; }
+    public required string FlowJson { get; init; }
 
-    public string? DomainRulesFile { get; init; }
+    public string? DomainRulesJson { get; init; }
 
     public required string OperatorName { get; init; }
 
@@ -28,8 +28,6 @@ public sealed class EngineOptions
     public string? NotificationChannel { get; init; }
 
     public int AnalysisKnowledgeHits { get; init; } = 5;
-
-    public string? ReportsDirectory { get; init; }
 
     public string? OperatorToken { get; init; }
 

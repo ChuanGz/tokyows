@@ -65,13 +65,13 @@ internal sealed class Connections(Database database, IConnectionProbe probe, Eng
         }
 
         IReadOnlyList<DomainRule> domains = [];
-        if (options.DomainRulesFile is { } file && File.Exists(file))
+        if (!string.IsNullOrWhiteSpace(options.DomainRulesJson))
         {
-            var loaded = DomainRulesValidator.Normalize(EngineJson.Deserialize<DomainRulesFile>(await File.ReadAllTextAsync(file, cancellationToken))?.Domains);
+            var loaded = DomainRulesValidator.Normalize(EngineJson.Deserialize<DomainRulesFile>(options.DomainRulesJson)?.Domains);
             var problems = DomainRulesValidator.Validate(loaded, Repositories());
             if (problems.Count > 0)
             {
-                throw new InvalidOperationException($"{file} has problems: {string.Join(" ", problems)}");
+                throw new InvalidOperationException($"The domain rules have problems: {string.Join(" ", problems)}");
             }
 
             domains = loaded;

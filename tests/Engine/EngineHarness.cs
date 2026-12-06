@@ -26,6 +26,8 @@ internal sealed class EngineHarness : IAsyncDisposable
 
     public string Root { get; }
 
+    public IServiceProvider Services => services;
+
     public ScriptedResponses Script => services.GetRequiredService<ScriptedResponses>();
 
     public FakeNotifier Notifier => (FakeNotifier)services.GetRequiredService<INotifier>();
@@ -37,17 +39,7 @@ internal sealed class EngineHarness : IAsyncDisposable
     {
         var root = Path.Combine(Path.GetTempPath(), "tokyows-tests", Guid.NewGuid().ToString("N"));
         var data = Path.Combine(root, "data");
-        var defaults = Path.Combine(root, "defaults");
-        var skills = Path.Combine(defaults, "skills");
-        Directory.CreateDirectory(skills);
         Directory.CreateDirectory(Path.Combine(data, "scratch"));
-        foreach (var (id, text) in DefaultSkills.All)
-        {
-            await File.WriteAllTextAsync(Path.Combine(skills, id + ".md"), text);
-        }
-
-        var flowFile = Path.Combine(defaults, "flow.json");
-        await File.WriteAllTextAsync(flowFile, DefaultFlow.Json);
         var team = JsonNode.Parse(DefaultTeam.Template.Replace("{{provider}}", "scripted", StringComparison.Ordinal).Replace("{{model}}", "claude-sonnet-5-5", StringComparison.Ordinal))!;
         foreach (var agent in team["agents"]!.AsArray())
         {
@@ -56,16 +48,13 @@ internal sealed class EngineHarness : IAsyncDisposable
             agent["memory"] = new JsonArray();
         }
 
-        var teamFile = Path.Combine(defaults, "team.json");
-        await File.WriteAllTextAsync(teamFile, team.ToJsonString());
-
         var collection = new ServiceCollection();
         collection.AddLogging();
         collection.AddTokyoRuntime(new RuntimeOptions
         {
             RootDirectory = root,
-            TeamFile = teamFile,
-            SkillsDirectory = skills,
+            TeamJson = team.ToJsonString(),
+            Skills = DefaultSkills.All,
             ScratchDirectory = Path.Combine(data, "scratch"),
             SandboxRoot = data,
         });
@@ -78,7 +67,7 @@ internal sealed class EngineHarness : IAsyncDisposable
         collection.AddTokyoEngine(new EngineOptions
         {
             DatabasePath = Path.Combine(data, "engine.db"),
-            FlowFile = flowFile,
+            FlowJson = DefaultFlow.Json,
             OperatorName = "",
             OperatorRole = "Operator",
             RepositoryBySource = new Dictionary<string, string> { [Source] = "repo" },
@@ -189,6 +178,14 @@ internal sealed class FakeWorkspace(string root) : IWorkspace
 
     public Task<ConnectorResult<string>> GetChangesAsync(WorkspaceLease lease, CancellationToken cancellationToken) =>
         Task.FromResult(ConnectorResult.Ok<string>("diff --git a/Price.cs b/Price.cs\n+discount"));
+
+    public List<(WorkspaceLease Lease, string Message)> Commits { get; } = [];
+
+    public Task<ConnectorResult<string?>> CommitAsync(WorkspaceLease lease, string message, CancellationToken cancellationToken)
+    {
+        Commits.Add((lease, message));
+        return Task.FromResult(ConnectorResult.Ok<string?>("commit"));
+    }
 }
 
 internal sealed class FakeNotifier : INotifier
