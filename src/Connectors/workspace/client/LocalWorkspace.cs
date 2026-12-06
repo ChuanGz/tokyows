@@ -100,7 +100,10 @@ internal sealed class LocalWorkspace(ConnectorsOptions options) : IWorkspace
         return ConnectorResult.Ok<WorkspaceLease>(new WorkspaceLease(runId, repository.Key, target, baseRevision));
     }
 
-    public async Task<ConnectorResult<string>> GetChangesAsync(WorkspaceLease lease, CancellationToken cancellationToken)
+    public Task<ConnectorResult<string>> GetChangesAsync(WorkspaceLease lease, CancellationToken cancellationToken) =>
+        GetChangesSinceAsync(lease, lease.BaseRevision, cancellationToken);
+
+    public async Task<ConnectorResult<string>> GetChangesSinceAsync(WorkspaceLease lease, string revision, CancellationToken cancellationToken)
     {
         if (!Directory.Exists(lease.Path))
         {
@@ -110,7 +113,7 @@ internal sealed class LocalWorkspace(ConnectorsOptions options) : IWorkspace
         var index = Path.Combine(Path.GetTempPath(), $"tokyows-index-{Guid.NewGuid():N}");
         try
         {
-            var baseline = await GitCli.WithIndexAsync(index, lease.Path, cancellationToken, "read-tree", lease.BaseRevision);
+            var baseline = await GitCli.WithIndexAsync(index, lease.Path, cancellationToken, "read-tree", revision);
             if (!baseline.Succeeded)
             {
                 return Fail<string>(ConnectorErrorKind.Unavailable, baseline.Error.Trim());
@@ -122,8 +125,57 @@ internal sealed class LocalWorkspace(ConnectorsOptions options) : IWorkspace
                 return Fail<string>(ConnectorErrorKind.Unavailable, add.Error.Trim());
             }
 
-            var diff = await GitCli.WithIndexAsync(index, lease.Path, cancellationToken, "diff", "--no-color", lease.BaseRevision, "--", ".", ":(exclude)bin", ":(exclude)obj");
+            var diff = await GitCli.WithIndexAsync(index, lease.Path, cancellationToken, "diff", "--no-color", revision, "--", ".", ":(exclude)bin", ":(exclude)obj");
             return diff.Succeeded ? ConnectorResult.Ok<string>(diff.Output) : Fail<string>(ConnectorErrorKind.Unavailable, diff.Error.Trim());
+        }
+        finally
+        {
+            File.Delete(index);
+        }
+    }
+
+    public async Task<ConnectorResult<string>> SnapshotAsync(WorkspaceLease lease, string name, CancellationToken cancellationToken)
+    {
+        if (!Directory.Exists(lease.Path))
+        {
+            return Fail<string>(ConnectorErrorKind.NotFound, $"The working copy '{lease.Path}' does not exist.");
+        }
+
+        if (name.Length == 0 || name.Any(character => !(char.IsAsciiLetterOrDigit(character) || character is '_' or '-' or '/')) || name.Contains("//", StringComparison.Ordinal))
+        {
+            return Fail<string>(ConnectorErrorKind.Invalid, $"'{name}' is not a valid snapshot name.");
+        }
+
+        var index = Path.Combine(Path.GetTempPath(), $"tokyows-index-{Guid.NewGuid():N}");
+        try
+        {
+            var live = await GitCli.RunAsync(lease.Path, cancellationToken, "rev-parse", "--path-format=absolute", "--git-path", "index");
+            if (live.Succeeded && File.Exists(live.Output.Trim()))
+            {
+                File.Copy(live.Output.Trim(), index);
+            }
+
+            foreach (var arguments in new[] { new[] { "read-tree", "--reset", "HEAD" }, ["add", "--all"] })
+            {
+                var step = await GitCli.WithIndexAsync(index, lease.Path, cancellationToken, arguments);
+                if (!step.Succeeded)
+                {
+                    return Fail<string>(ConnectorErrorKind.Unavailable, $"git {arguments[0]} failed: {step.Error.Trim()}");
+                }
+            }
+
+            var tree = await GitCli.WithIndexAsync(index, lease.Path, cancellationToken, "write-tree");
+            var commit = tree.Succeeded
+                ? await GitCli.RunAsync(lease.Path, cancellationToken, "commit-tree", tree.Output.Trim(), "-p", "HEAD", "-m", $"TokyoWS snapshot {name}")
+                : tree;
+            if (!commit.Succeeded)
+            {
+                return Fail<string>(ConnectorErrorKind.Unavailable, commit.Error.Trim());
+            }
+
+            var revision = commit.Output.Trim();
+            var saved = await GitCli.RunAsync(lease.Path, cancellationToken, "update-ref", $"refs/tokyows/{name}", revision);
+            return saved.Succeeded ? ConnectorResult.Ok<string>(revision) : Fail<string>(ConnectorErrorKind.Unavailable, saved.Error.Trim());
         }
         finally
         {

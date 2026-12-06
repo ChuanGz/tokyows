@@ -8,6 +8,10 @@ public interface IWorkspace
 
     Task<ConnectorResult<string>> GetChangesAsync(WorkspaceLease lease, CancellationToken cancellationToken);
 
+    Task<ConnectorResult<string>> SnapshotAsync(WorkspaceLease lease, string name, CancellationToken cancellationToken);
+
+    Task<ConnectorResult<string>> GetChangesSinceAsync(WorkspaceLease lease, string revision, CancellationToken cancellationToken);
+
     Task<ConnectorResult<string?>> CommitAsync(WorkspaceLease lease, string message, CancellationToken cancellationToken);
 }
 

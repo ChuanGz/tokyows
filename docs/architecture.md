@@ -32,6 +32,7 @@ flowchart LR
 | A module uses another module only through its contract. | Each module can change its storage and rules on its own. |
 | Every state change and its timeline event commit in one transaction. | A restart never shows a decision without its evidence. |
 | Agent work runs as queued jobs with retries. | Long attempts survive a restart and do not block requests. |
+| Before each attempt with a working copy, the engine stores the working tree in `refs/tokyows/<run>/<attempt>` without moving HEAD, the branch, or the index. When the attempt errors, for example on a quota limit, its changes since that snapshot become evidence and the retry sees them. | Another model can finish half-done work instead of working blind, and the operator keeps a point to roll back to. |
 | Control requests carry the expected run revision and a request ID. | A stale page cannot overwrite a newer decision, and a retried request applies once. |
 | Built-in defaults live in code and become a new project's first versions in `project.db`. | One source of truth. A user’s edits are new versions and are never overwritten. |
 | Only one project is open at a time. Switching project restarts the host in the same process. | Every service reads one project's settings at start, and no state leaks between projects. |

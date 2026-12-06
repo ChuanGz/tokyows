@@ -187,6 +187,30 @@ public sealed class RunFlowTests
         Assert.Contains("approve design", notice.Markdown, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task AnInterruptedAttemptHandsItsUnfinishedChangesToTheRetry()
+    {
+        await using var engine = await EngineHarness.CreateAsync();
+        engine.Answer(Analyst, Analysis());
+        engine.Answer(Architect, Design());
+        engine.Answer(Backend, "not json", Implementation());
+        engine.Answer(Verifier, Verified());
+        engine.Answer(Reviewer, Reviewed());
+        var workspace = (FakeWorkspace)engine.Get<Connectors.Contract.IWorkspace>();
+        workspace.ChangesSinceSnapshot = "diff --git a/Half.cs b/Half.cs\n+class Half {";
+
+        var runId = await engine.StartAsync();
+        await DrainThroughDesignGateAsync(engine, runId);
+
+        var attempts = (await engine.ReadAsync(session => engine.Get<IStages>().AttemptsAsync(session, runId))).Where(attempt => attempt.StageKey == "implement").ToList();
+        Assert.Equal([AttemptState.Errored, AttemptState.Completed], attempts.Select(attempt => attempt.State));
+        Assert.Contains($"{runId}/{attempts[0].Id}", workspace.Snapshots);
+        var evidence = await engine.ReadAsync(session => engine.Get<IEvidence>().ListAsync(session, runId));
+        var unfinished = Assert.Single(evidence, item => item.Kind == Domain.ContextAssembler.UnfinishedChangesKind);
+        Assert.Equal(attempts[0].Id, unfinished.AttemptId);
+        Assert.Contains("class Half", unfinished.Content, StringComparison.Ordinal);
+    }
+
     private static async Task<GateRecord> OpenGateAsync(EngineHarness engine, string runId) =>
         (await engine.ReadAsync(session => engine.Get<IGates>().ForRunAsync(session, runId))).Single(gate => gate.Status == GateStatus.Open);
 

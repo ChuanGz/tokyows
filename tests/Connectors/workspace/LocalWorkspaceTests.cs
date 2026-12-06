@@ -91,6 +91,35 @@ public sealed class LocalWorkspaceTests : IDisposable
     }
 
     [Fact]
+    public async Task ASnapshotKeepsTheWorkingTreeInAHiddenRefWithoutTouchingHeadOrIndex()
+    {
+        var service = Directory.CreateDirectory(Path.Combine(root, "snap")).FullName;
+        Assert.True((await GitCli.RunAsync(service, CancellationToken.None, "init", "-b", "main")).Succeeded);
+        Assert.True((await GitCli.RunAsync(service, CancellationToken.None, "commit", "--allow-empty", "-m", "Baseline")).Succeeded);
+        var workspace = new LocalWorkspace(new ConnectorsOptions
+        {
+            RootDirectory = root,
+            WorkspacesDirectory = Path.Combine(root, "copies"),
+            Repositories = [new RepositoryOptions { Key = "snap", LocalPath = service, DirectCheckout = true }],
+        });
+        var lease = (await workspace.PrepareAsync("run_1", "snap", null, CancellationToken.None)).Value!;
+        await File.WriteAllTextAsync(Path.Combine(service, "Done.cs"), "class Done { }");
+        var head = (await GitCli.RunAsync(service, CancellationToken.None, "rev-parse", "HEAD")).Output;
+
+        var snapshot = await workspace.SnapshotAsync(lease, "run_1/att_1", CancellationToken.None);
+        await File.WriteAllTextAsync(Path.Combine(service, "Half.cs"), "class Half {");
+        var unfinished = await workspace.GetChangesSinceAsync(lease, snapshot.Value!, CancellationToken.None);
+
+        Assert.True(snapshot.IsSuccess, snapshot.Error?.Message);
+        Assert.Contains("+class Half {", unfinished.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("Done.cs", unfinished.Value, StringComparison.Ordinal);
+        Assert.Equal(snapshot.Value, (await GitCli.RunAsync(service, CancellationToken.None, "rev-parse", "refs/tokyows/run_1/att_1")).Output.Trim());
+        Assert.Equal(head, (await GitCli.RunAsync(service, CancellationToken.None, "rev-parse", "HEAD")).Output);
+        Assert.Equal(string.Empty, (await GitCli.RunAsync(service, CancellationToken.None, "diff", "--cached", "--name-only")).Output);
+        Assert.False((await workspace.SnapshotAsync(lease, "../escape", CancellationToken.None)).IsSuccess);
+    }
+
+    [Fact]
     public async Task DirectCheckoutBranchesFromTheDefaultBranchReusesTheTicketBranchAndCommitsTheRun()
     {
         var service = Directory.CreateDirectory(Path.Combine(root, "shop")).FullName;

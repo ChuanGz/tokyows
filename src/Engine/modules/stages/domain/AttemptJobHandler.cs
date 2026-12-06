@@ -1,5 +1,6 @@
 using TokyoWS.Connectors.Contract;
 using TokyoWS.Engine.Infra;
+using TokyoWS.Engine.Kernel;
 using TokyoWS.Engine.Modules.Knowledge.Contract;
 using TokyoWS.Engine.Modules.Permissions.Contract;
 using TokyoWS.Engine.Modules.Runs.Contract;
@@ -93,7 +94,31 @@ internal sealed class AttemptJobHandler(
             request = request with { Context = [.. request.Context, KnowledgeSection(search)] };
         }
 
+        var snapshotName = $"{request.RunId}/{request.AttemptId}";
+        string? snapshot = null;
+        if (input.Lease is not null && request.WorkspacePath is not null)
+        {
+            var saved = await workspace.SnapshotAsync(input.Lease, snapshotName, cancellationToken);
+            snapshot = saved.IsSuccess ? saved.Value : null;
+        }
+
         var result = await runner.RunAsync(request, cancellationToken);
+        if (snapshot is not null && result.Status == AttemptStatus.Errored)
+        {
+            var unfinished = await workspace.GetChangesSinceAsync(input.Lease!, snapshot, cancellationToken);
+            if (unfinished.IsSuccess && !string.IsNullOrWhiteSpace(unfinished.Value))
+            {
+                result = result with
+                {
+                    Evidence =
+                    [
+                        .. result.Evidence,
+                        new EvidenceItem(ContextAssembler.UnfinishedChangesKind, $"Unfinished changes since snapshot refs/tokyows/{snapshotName}", ContextCompactor.FilterDiff(unfinished.Value), Labels.WorkflowEngine),
+                    ],
+                };
+            }
+        }
+
         var checks = new List<Finding?>();
         string? diff = null;
         if (result.Status == AttemptStatus.Completed && request.OutputKind == OutputKind.Implementation && input.Lease is not null)

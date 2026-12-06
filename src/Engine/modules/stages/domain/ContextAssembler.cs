@@ -21,9 +21,26 @@ namespace TokyoWS.Engine.Modules.Stages.Domain;
 
 internal sealed class ContextAssembler(IHandoffs handoffs, IDecisions decisions, IEscalations escalations, ILessons lessons, IEvidence evidence, IFlows flows, IRuns runs, IAgents agents, ISkills skills, IConnections connections, IImpactRouter router, IWorkspace workspace, IConnectionProbe probe) : IHandoffContext
 {
+    public const string UnfinishedChangesKind = "unfinished-changes";
+
     private const int MaxOutputLength = 16_000;
 
     private const int MaxLessons = 5;
+
+    private async Task<ContextSection?> UnfinishedChangesAsync(DbSession session, string runId, AttemptRecord latest)
+    {
+        if (latest.State != AttemptState.Errored)
+        {
+            return null;
+        }
+
+        var left = (await evidence.ListAsync(session, runId)).LastOrDefault(item => item.AttemptId == latest.Id && item.Kind == UnfinishedChangesKind);
+        return left is null
+            ? null
+            : new ContextSection(
+                "Unfinished changes from the interrupted attempt",
+                $"The previous attempt stopped before it reported ({ContextCompactor.TrimLogOutput(latest.Result!.Summary)}). Its edits are still in the working copy. Keep what fits the goal and finish it; revert what does not. {left.Title}.\n\n{left.Content}");
+    }
 
     public async Task<AttemptRequest> BuildAsync(DbSession session, RunRecord run, StageDefinition stage, AttemptRecord attempt)
     {
@@ -76,6 +93,10 @@ internal sealed class ContextAssembler(IHandoffs handoffs, IDecisions decisions,
         if (earlierAttempts.Count > 0)
         {
             sections.Add(new ContextSection("Your earlier attempts at this goal", string.Join("\n\n", earlierAttempts.Select(AttemptText))));
+            if (await UnfinishedChangesAsync(session, run.Id, earlierAttempts.MaxBy(previous => previous.FinishedAt)!) is { } unfinished)
+            {
+                sections.Add(unfinished);
+            }
         }
 
         var findings = (await evidence.FindingsAsync(session, run.Id)).Where(finding => finding.Disposition == $"rework:{stage.Key}").TakeLast(10).ToList();
