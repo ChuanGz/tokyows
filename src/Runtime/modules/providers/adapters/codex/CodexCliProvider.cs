@@ -72,6 +72,7 @@ internal sealed class CodexCliProvider(IProcessRunner processes, ISandbox sandbo
         "-C", modelCall.WorkingDirectory,
         "--output-schema", schemaFile,
         "-o", lastMessageFile,
+        .. (modelCall.AdditionalDirectories ?? []).SelectMany(directory => new[] { "--add-dir", directory }),
         "-",
     ];
 

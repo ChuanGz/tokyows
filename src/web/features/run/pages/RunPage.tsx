@@ -13,6 +13,7 @@ import { EvidenceList } from "../components/EvidenceList";
 import { ExchangeList } from "../components/ExchangeList";
 import { GuidanceList } from "../components/GuidanceList";
 import { ReportsPanel } from "../components/ReportsPanel";
+import { PermissionsPanel } from "../components/PermissionsPanel";
 import { StandInList } from "../components/StandInList";
 import { StageProgress } from "../components/StageProgress";
 import { TimelineView } from "../components/TimelineView";
@@ -20,7 +21,7 @@ import { UsagePanel } from "../components/UsagePanel";
 
 type WorkspaceTarget = "vscode" | "explorer";
 
-const tabs = ["Timeline", "Reports (A/D)", "Work", "Handoffs", "Team Lead", "Lessons", "Operator stand-in", "Evidence", "Usage"] as const;
+const tabs = ["Timeline", "Reports (A/D)", "Work", "Handoffs", "Team Lead", "Lessons", "Permissions", "Operator stand-in", "Evidence", "Usage"] as const;
 type TabName = (typeof tabs)[number];
 
 export function RunPage({ runId }: { runId: string }) {
@@ -110,12 +111,20 @@ function RunHeader({ run, onOpen }: { run: RunRecord; onOpen: (target: Workspace
   );
 }
 
+const runPanels = {
+  Timeline: TimelineView,
+  "Reports (A/D)": ReportsPanel,
+  "Operator stand-in": StandInList,
+  Evidence: EvidenceList,
+  Usage: UsagePanel,
+} as const;
+
 function RunTab({ tab, runId, detail, onChanged }: { tab: TabName; runId: string; detail: RunDetail; onChanged: () => void }) {
+  if (tab in runPanels) {
+    const Panel = runPanels[tab as keyof typeof runPanels];
+    return <Panel runId={runId} />;
+  }
   switch (tab) {
-    case "Timeline":
-      return <TimelineView runId={runId} />;
-    case "Reports (A/D)":
-      return <ReportsPanel runId={runId} />;
     case "Work":
       return <AttemptList attempts={detail.attempts} findings={detail.findings} />;
     case "Handoffs":
@@ -124,12 +133,10 @@ function RunTab({ tab, runId, detail, onChanged }: { tab: TabName; runId: string
       return <GuidanceList guidance={detail.guidance} runId={runId} revision={detail.run.revision} onChanged={onChanged} />;
     case "Lessons":
       return <RunLessons lessons={detail.lessons} />;
-    case "Operator stand-in":
-      return <StandInList runId={runId} />;
-    case "Evidence":
-      return <EvidenceList runId={runId} />;
-    case "Usage":
-      return <UsagePanel runId={runId} />;
+    case "Permissions":
+      return <PermissionsPanel runId={runId} onChanged={onChanged} />;
+    default:
+      return null;
   }
 }
 

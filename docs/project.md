@@ -16,7 +16,7 @@
 | Flow | Edit stages and gates and keep each revision. | `Features__Flow`, [flow](workbench.md#flow) |
 | Knowledge | Search workspace knowledge, team lessons, and Team Lead cards. | `Features__Knowledge`, [flow](workbench.md#knowledge) |
 | Team | Set each agent’s name, role, provider, model, and effort. | `Features__Team`, [flow](workbench.md#team) |
-| Skills | Edit and roll back role instructions. The Verifier always receives a mandatory Playwright E2E core, and operators attach custom skills in Team. | `Features__Skills`, [flow](workbench.md#skills) |
+| Skills | Edit and roll back role instructions. Every role keeps a short mandatory core, the engine notes changes outside the planned files and evidence for missing files, and operators attach custom skills in Team. | `Features__Skills`, [flow](workbench.md#skills) |
 | Work | Browse sprints, refine items, and plan drops. | `Features__Work`, [flow](workbench.md#work) |
 | Connect | Check integrations and edit domain rules. | `Features__Connect`, [flow](workbench.md#connect) |
 | Growth | Turn run signals into reviewed improvements. | `Features__Growth`, [flow](workbench.md#growth) |
@@ -24,6 +24,7 @@
 | Office 3D | Watch the agent team at their desks, with an accessible status list. | `Features__Office`, [flow](workbench.md#office-3d) |
 | Settings | Set up the project, and check tools, agent CLIs, and integrations. | `Features__Settings`, [flow](workbench.md#settings) |
 | Local storage | Keep each project's settings and state in one durable database. | [Storage flow](storage.md) |
+| Permission grants | An agent that needs a command or a folder outside the working copy waits for the operator. The operator grants it for the run or the project, rejects it, or revokes it, and each action is kept in the project database. | `Features__Runs`, [permissions](workbench.md#permissions) |
 
 ## Tech stack
 

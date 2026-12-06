@@ -40,7 +40,14 @@ internal sealed partial class PromptBuilder : IPromptBuilder
             builder.AppendLine(profile.Permissions.AllowedCommands.Count == 0
                 ? "Shell commands: none are allowed for your role."
                 : $"Shell commands you may run: {string.Join(", ", profile.Permissions.AllowedCommands.Select(command => $"`{command}`"))}. Other commands are refused, so do not try them.");
+            if (request.GrantedDirectories is { Count: > 0 } directories)
+            {
+                builder.AppendLine(CultureInfo.InvariantCulture, $"The operator also granted you these folders: {string.Join(", ", directories.Select(directory => $"`{directory}`"))}.");
+            }
+
+            builder.AppendLine("If you need a command or a folder outside the working copy that you were not given, do not work around it. Add it to \"permissionRequests\" with the reason; the operator decides.");
         }
+
         builder.AppendLine();
         builder.AppendLine(OutputRules(request.OutputKind));
         builder.AppendLine();
@@ -236,8 +243,8 @@ internal sealed partial class PromptBuilder : IPromptBuilder
     {
         var stageFields = kind switch
         {
-            OutputKind.Analysis => "Ground requirements in the synced knowledge base first and treat raw ticket text as unverified input. Never promote unapproved assumptions or contradictions into \"criteria\"—raise \"needs_decision\" for team sign-off, summarizing tangled rules with formal logic or mathematical notation where helpful. Fill \"criteria\" with testable acceptance criteria (required when completed) and \"handoff\" for the Architect. Optionally set \"recommendedPath\" (\"early_exit\" when already done/duplicate/config-or-Q&A-only, \"test_only\" when no dev is needed, \"blocked_early\" when a critical impact/blocker prevents proceeding, otherwise \"standard\") and \"routeReason\".",
-            OutputKind.Design => "Fill \"affectedAreas\" (backend, frontend, or both) and \"interfaceReference\" when both are affected. Put the design in \"output\". Fill \"handoff\" for the Engineers.",
+            OutputKind.Analysis => "Fill \"criteria\" with testable acceptance criteria (required when completed) and \"handoff\" for the Architect. A rule no source settles is a \"needs_decision\", not a criterion. Optionally set \"recommendedPath\" (\"early_exit\", \"test_only\", \"blocked_early\", or \"standard\") and \"routeReason\".",
+            OutputKind.Design => "Fill \"affectedAreas\" (backend, frontend, or both), \"plannedFiles\" with the working-copy paths you expect to change (a path ending in / covers a folder), and \"interfaceReference\" when both areas are affected. Put the design in \"output\". Fill \"handoff\" for the Engineers.",
             OutputKind.Implementation => "Make the change in the working copy. Put the change summary in \"output\". Fill \"handoff\" for the Verifier.",
             OutputKind.Verification => "Fill \"criterionResults\" with exactly one entry per acceptance criterion. Add a blocking finding with \"rootStage\" for every failed criterion.",
             OutputKind.Review => "Fill \"findings\" and set \"readyForCompletion\".",

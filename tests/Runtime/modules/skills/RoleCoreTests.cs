@@ -17,7 +17,7 @@ public sealed class RoleCoreTests
     [Theory]
     [InlineData(RoleKeys.Analyst, OutputKind.Analysis, "analyst-core", "total` of 0")]
     [InlineData(RoleKeys.Architect, OutputKind.Design, "architect-core", "same contract version")]
-    [InlineData(RoleKeys.BackendEngineer, OutputKind.Implementation, "backend-core", "storage or integration evidence")]
+    [InlineData(RoleKeys.BackendEngineer, OutputKind.Implementation, "backend-core", "storage or integration test")]
     [InlineData(RoleKeys.FrontendEngineer, OutputKind.Implementation, "frontend-core", "stale views")]
     [InlineData(RoleKeys.Reviewer, OutputKind.Review, "reviewer-core", "invalidated")]
     public void ThePromptKeepsTheRoleCoreWithEmptyReplacedOrCollidingCustomSkills(string roleKey, OutputKind kind, string coreId, string marker)

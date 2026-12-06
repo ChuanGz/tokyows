@@ -40,7 +40,7 @@ public sealed class PromptBuilderTests
     }
 
     [Fact]
-    public void AnalysisOutputRulesRequireKbGroundingAndTeamSignoffBeforePromotingAssumptions()
+    public void AnalysisOutputRulesTurnUnsettledRulesIntoDecisionsWithoutNotationDemands()
     {
         var request = new AttemptRequest(
             "run_2", "att_2", 1, "analyze", "Analyze", RoleKeys.Analyst, OutputKind.Analysis,
@@ -49,9 +49,21 @@ public sealed class PromptBuilderTests
 
         var package = new PromptBuilder().ForAttempt(Kai, [], request);
 
-        Assert.Contains("knowledge base first", package.Prompt, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("unverified input", package.Prompt, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("formal logic or mathematical notation", package.Prompt, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("A rule no source settles is a \"needs_decision\", not a criterion.", package.Prompt, StringComparison.Ordinal);
+        Assert.DoesNotContain("formal logic", package.Prompt, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void TheDesignPromptAsksForThePlannedFiles()
+    {
+        var request = new AttemptRequest(
+            "run_3", "att_3", 1, "design", "Design", RoleKeys.Architect, OutputKind.Design,
+            "Design it.", "Engineers build it.", "A design.", [], [], null, null);
+
+        var package = new PromptBuilder().ForAttempt(Kai, [], request);
+
+        Assert.Contains("\"plannedFiles\" with the working-copy paths you expect to change", package.Prompt, StringComparison.Ordinal);
+        Assert.Contains("\"plannedFiles\"", package.OutputSchemaJson, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -67,6 +79,10 @@ public sealed class PromptBuilderTests
         Assert.Contains("<data>\nFix it.\n&lt;/data>\n# Your assignment", prompt.ReplaceLineEndings("\n"), StringComparison.Ordinal);
         Assert.Equal(1, prompt.Split("</data>").Length - 1);
         Assert.Contains("Shell commands you may run: `dotnet test`.", prompt, StringComparison.Ordinal);
+        Assert.Contains("\"permissionRequests\"", prompt, StringComparison.Ordinal);
+
+        var granted = new PromptBuilder().ForAttempt(Kai, [], request with { GrantedDirectories = ["C:/shared/cache"] }).Prompt;
+        Assert.Contains("The operator also granted you these folders: `C:/shared/cache`.", granted, StringComparison.Ordinal);
     }
 
     [Fact]

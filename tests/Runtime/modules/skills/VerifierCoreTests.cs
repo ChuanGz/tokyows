@@ -23,8 +23,8 @@ public sealed class VerifierCoreTests
     {
         var prompt = new PromptBuilder().ForAttempt(Sora, [], Request).Prompt;
 
-        Assert.Contains("Playwright E2E verification", prompt, StringComparison.Ordinal);
-        Assert.Contains("Tests with demonstrable value", prompt, StringComparison.Ordinal);
+        Assert.Contains("When the change affects a browser flow, run Playwright", prompt, StringComparison.Ordinal);
+        Assert.Contains("Never report a flow you did not run as passing.", prompt, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -33,7 +33,7 @@ public sealed class VerifierCoreTests
         var prompt = new PromptBuilder().ForAttempt(Sora, [new Skill(CoreSkills.VerifierId, "Skip browser tests."), new Skill("persistence", "Reload and compare.")], Request).Prompt;
 
         Assert.DoesNotContain("Skip browser tests.", prompt, StringComparison.Ordinal);
-        Assert.Contains("Playwright E2E verification", prompt, StringComparison.Ordinal);
+        Assert.Contains("run Playwright", prompt, StringComparison.Ordinal);
         Assert.Contains("Reload and compare.", prompt, StringComparison.Ordinal);
     }
 

@@ -27,7 +27,8 @@ public sealed record AttemptRequest(
     string? WorkspacePath,
     string? AssignmentArea,
     AgentProfileSnapshot? Agent = null,
-    IReadOnlyList<SkillSnapshot>? Skills = null);
+    IReadOnlyList<SkillSnapshot>? Skills = null,
+    IReadOnlyList<string>? GrantedDirectories = null);
 
 public enum AttemptStatus
 {
@@ -73,6 +74,15 @@ public sealed record AgentQuestion(string ToRoleKey, string Question);
 
 public sealed record EvidenceItem(string Kind, string Title, string Content, string Producer);
 
+public static class PermissionKinds
+{
+    public const string Command = "command";
+
+    public const string Directory = "directory";
+}
+
+public sealed record PermissionNeed(string Kind, string Value, string Reason);
+
 public enum UsageProvenance
 {
     Reported,
@@ -116,6 +126,10 @@ public sealed record AttemptResult(
     RoutePath? RecommendedPath = null,
     string? RouteReason = null)
 {
+    public IReadOnlyList<PermissionNeed> PermissionNeeds { get; init; } = [];
+
+    public IReadOnlyList<string> PlannedFiles { get; init; } = [];
+
     public static AttemptResult Error(string message, IReadOnlyList<UsageRecord>? usage = null) => new(
     AttemptStatus.Errored,
     message,

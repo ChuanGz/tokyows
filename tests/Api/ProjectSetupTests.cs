@@ -209,6 +209,33 @@ public sealed class ProjectSetupTests : IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, reachesTheEndpoint.StatusCode);
     }
 
+    [Fact]
+    public async Task OperatorGrantsAndRevocationsAreServedWithTheirAuditTrail()
+    {
+        var root = await CreateProjectAsync("PERM");
+        using var factory = Start(root);
+        using var client = factory.CreateClient();
+        var cache = Path.Combine(folder, "shared-cache");
+
+        using var refused = await client.PostAsJsonAsync("/api/permissions", new { roleKey = "backend-engineer", kind = "command", value = "npm ci && curl x", scope = "project" });
+        using var granted = await client.PostAsJsonAsync("/api/permissions", new { roleKey = "backend-engineer", kind = "directory", value = cache, scope = "project", note = "Shared cache." });
+        var id = (await granted.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("permission").GetProperty("id").GetString();
+        using var revoked = await client.PostAsJsonAsync($"/api/permissions/{id}/revoke", new { reason = "Done." });
+        using var again = await client.PostAsJsonAsync($"/api/permissions/{id}/revoke", new { reason = "Done." });
+        using var missing = await client.PostAsJsonAsync("/api/permissions/perm_none/decide", new { grant = true });
+        var listed = await client.GetFromJsonAsync<JsonElement>("/api/permissions");
+        var audit = await client.GetFromJsonAsync<JsonElement>("/api/permissions/audit");
+
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, granted.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, revoked.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+        Assert.Equal("Revoked", listed.GetProperty("permissions")[0].GetProperty("status").GetString());
+        Assert.True(audit.GetProperty("intact").GetBoolean());
+        Assert.Equal(["granted", "revoked"], audit.GetProperty("entries").EnumerateArray().Select(entry => entry.GetProperty("action").GetString()));
+    }
+
     private WebApplicationFactory<Program> Start(string? project = null, string? operatorToken = null)
     {
         var factory = new WebApplicationFactory<Program>();

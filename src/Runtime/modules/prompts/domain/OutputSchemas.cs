@@ -6,7 +6,7 @@ internal static class OutputSchemas
     {
       "type": "object",
       "additionalProperties": false,
-      "required": ["status", "summary", "output", "handoff", "criteria", "affectedAreas", "interfaceReference", "criterionResults", "findings", "readyForCompletion", "decision", "trace", "diagnosis", "requestType", "unresolvedQuestion", "proposal", "questions", "evidence", "recommendedPath", "routeReason"],
+      "required": ["status", "summary", "output", "handoff", "criteria", "affectedAreas", "interfaceReference", "criterionResults", "findings", "readyForCompletion", "decision", "trace", "diagnosis", "requestType", "unresolvedQuestion", "proposal", "questions", "evidence", "recommendedPath", "routeReason", "permissionRequests", "plannedFiles"],
       "properties": {
         "status": { "type": "string", "enum": ["completed", "failed", "needs_decision"] },
         "summary": { "type": "string" },
@@ -123,7 +123,21 @@ internal static class OutputSchemas
           }
         },
         "recommendedPath": { "type": ["string", "null"], "enum": ["standard", "early_exit", "test_only", "blocked_early", null] },
-        "routeReason": { "type": ["string", "null"] }
+        "routeReason": { "type": ["string", "null"] },
+        "plannedFiles": { "type": "array", "items": { "type": "string" } },
+        "permissionRequests": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "value", "reason"],
+            "properties": {
+              "kind": { "type": "string", "enum": ["command", "directory"] },
+              "value": { "type": "string" },
+              "reason": { "type": "string" }
+            }
+          }
+        }
       }
     }
     """;

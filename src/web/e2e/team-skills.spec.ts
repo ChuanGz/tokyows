@@ -41,7 +41,7 @@ test.describe("Team skills assignment with a mocked engine API", () => {
     await page.goto("/#/team");
 
     const skills = page.getByLabel("Skills");
-    await expect(page.getByLabel("Mandatory core of sora")).toContainText("verifier-core (core-1)");
+    await expect(page.getByLabel("Mandatory core of sora")).toContainText("verifier-core (core-2)");
 
     await skills.fill("state-transition-testing.md, async-behavior-testing.md; State-Transition-Testing.MD\nmissing-skill.md");
     await expect(page.getByRole("alert")).toContainText("Not in the Skills library: missing-skill.");

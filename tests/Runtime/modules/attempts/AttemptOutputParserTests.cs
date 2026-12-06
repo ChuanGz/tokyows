@@ -38,6 +38,27 @@ public sealed class AttemptOutputParserTests
         Assert.Equal(["backend", "frontend"], result!.AffectedAreas);
     }
 
+    [Fact]
+    public void PermissionRequestsKeepOnlyKnownKindsWithAValue()
+    {
+        var (result, _) = AttemptOutputParser.Parse(
+            """{ "status": "failed", "permissionRequests": [{ "kind": "command", "value": " npm ci ", "reason": "Restore packages." }, { "kind": "network", "value": "x", "reason": "y" }, { "kind": "directory", "value": "", "reason": "z" }] }""",
+            "Aoi · React");
+
+        var need = Assert.Single(result!.PermissionNeeds);
+        Assert.Equal(new PermissionNeed(PermissionKinds.Command, "npm ci", "Restore packages."), need);
+    }
+
+    [Fact]
+    public void PlannedFilesUseForwardSlashesWithoutBlanksOrRepeats()
+    {
+        var (result, _) = AttemptOutputParser.Parse(
+            """{ "status": "completed", "plannedFiles": [" src\\Api\\Orders.cs ", "", "src/Api/Orders.cs", "src/web/"] }""",
+            "Mei · Architect");
+
+        Assert.Equal(["src/Api/Orders.cs", "src/web/"], result!.PlannedFiles);
+    }
+
     [Theory]
     [InlineData("""{ "status": "needs_decision" }""", "no decision")]
     [InlineData("""{ "status": "maybe" }""", "Unknown status")]

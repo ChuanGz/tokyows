@@ -44,6 +44,7 @@ do
     app.MapProjectEndpoints();
     app.MapHomeEndpoints();
     app.MapRunEndpoints();
+    app.MapPermissionEndpoints();
     app.MapKnowledgeEndpoints();
     app.MapPoolEndpoints();
     app.MapTeamEndpoints();

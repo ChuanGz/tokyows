@@ -48,7 +48,7 @@ describe("TeamPage", () => {
     }));
     render(<TeamPage />);
     const field = await screen.findByLabelText("Skills");
-    expect(screen.getByLabelText("Mandatory core of verifier").textContent).toContain("verifier-core (core-1)");
+    expect(screen.getByLabelText("Mandatory core of verifier").textContent).toContain("verifier-core (core-2)");
     fireEvent.change(field, { target: { value: "state-transition-testing.md, async-behavior-testing.md;\nState-Transition-Testing.MD  missing-one.md" } });
     expect(await screen.findByText(/Not in the Skills library: missing-one\./)).toBeDefined();
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save new version" }).disabled).toBe(true);

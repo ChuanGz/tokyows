@@ -8,6 +8,7 @@ using TokyoWS.Engine.Modules.Evidence.Contract;
 using TokyoWS.Engine.Modules.Flows.Contract;
 using TokyoWS.Engine.Modules.Gates.Contract;
 using TokyoWS.Engine.Modules.Handoffs.Contract;
+using TokyoWS.Engine.Modules.Permissions.Contract;
 using TokyoWS.Engine.Modules.Runs.Contract;
 using TokyoWS.Engine.Modules.Selection.Contract;
 using TokyoWS.Engine.Modules.Stages.Contract;
@@ -19,6 +20,7 @@ using TokyoWS.Runtime.Contract;
 namespace TokyoWS.Engine.Modules.Stages.Domain;
 
 internal sealed class ResultApplier(
+    IPermissions permissions,
     StageStore store,
     StageScheduler scheduler,
     IRuns runs,
@@ -69,6 +71,16 @@ internal sealed class ResultApplier(
             await handoffs.AskAsync(session, new QuestionDraft(run.Id, attempt.Id, attempt.StageKey, attempt.AgentLabel, question.ToRoleKey, question.Question));
         }
 
+        var waiting = new List<PermissionRecord>();
+        foreach (var need in result.PermissionNeeds)
+        {
+            var request = await permissions.RequestAsync(session, new PermissionNeedDraft(run.Id, attempt.Id, attempt.RoleKey, attempt.AgentLabel, need.Kind, need.Value, need.Reason));
+            if (request.Status == PermissionStatus.Pending)
+            {
+                waiting.Add(request);
+            }
+        }
+
         var currentRound = await StageStore.MaxRoundAsync(session, run.Id, attempt.StageKey);
         var acts = run.State == RunState.Running && run.StageKey == attempt.StageKey && attempt.Round == currentRound;
         if (!acts)
@@ -105,6 +117,9 @@ internal sealed class ResultApplier(
 
         switch (result.Status)
         {
+            case AttemptStatus.Failed or AttemptStatus.Errored when waiting.Count > 0:
+                await OnBlockingOutcomeAsync(session, run, stage, attempt, result with { Summary = $"{result.Summary} Waiting for the operator: {string.Join("; ", waiting.Select(request => $"{request.Kind} '{request.Value}'"))}." }, ExecutionOutcome.PermissionDenied);
+                break;
             case not AttemptStatus.Completed and not AttemptStatus.NeedsDecision when outcome is ExecutionOutcome.PermissionDenied or ExecutionOutcome.NoModelAvailable:
                 await OnBlockingOutcomeAsync(session, run, stage, attempt, result, outcome);
                 break;
@@ -384,7 +399,7 @@ internal sealed class ResultApplier(
                     ? "The run is stopped. Retrying or a stronger model would hit the same refusal, and the engine does not widen access or hand the work to a more privileged Agent."
                     : "The run is stopped. Every model in the role's tier range is out of quota, disabled, or unavailable.",
                 permission
-                    ? "Decide whether the Agent should have this permission. If so, grant it on the Team screen or in the sandbox, then resume."
+                    ? "Grant or reject the pending permission request on the Run page, then resume. Every grant and revocation is recorded."
                     : "Add or enable a model in the Pool for this tier range, widen the role's range on the Team screen, or resume after the quota resets."),
             permission ? "Permission denied." : "No model available.");
     }

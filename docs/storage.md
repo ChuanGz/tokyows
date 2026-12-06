@@ -44,12 +44,25 @@ erDiagram
     runs ||--o{ jobs : "queues"
     runs ||--o{ usage_calls : "meters"
     runs ||--o{ lessons : "teaches"
+    runs ||--o{ permission_grants : "asks"
+    permission_grants ||--o{ permission_audit : "audits"
 ```
 
 Each engine module declares its own tables. A run ID links a module's rows to
 the run, and the event log is the run timeline. Each state change writes its
 event in the same transaction. `stage_reports` keeps the analysis (A-) and
 design (D-) reports as Markdown, one row per report and work item.
+
+`permission_grants` keeps every command or folder an agent asked for, with who
+asked, who granted, rejected, or revoked it, when, and why. A run grant ends
+with the run. A project grant lasts until the operator revokes it.
+`permission_audit` records each of those actions and every change to a role's
+allowed commands. Each row hashes the previous row, and triggers refuse
+`UPDATE` and `DELETE`, so the operator can select the full history later:
+
+```sql
+SELECT at, actor, action, permission_id, detail FROM permission_audit ORDER BY sequence;
+```
 
 | Decision | Value |
 | --- | --- |
@@ -59,6 +72,7 @@ design (D-) reports as Markdown, one row per report and work item.
 | Apply idempotent `CREATE ... IF NOT EXISTS` schemas at start | A newer build upgrades an existing database without reapplying a step. |
 | Save the flow, team, pool, skills, and domain rules as new versions | Earlier versions stay readable for audit. A stale version returns a conflict. |
 | Keep reports and definitions as JSON or Markdown columns | A pending run resumes with the definition it started with. |
+| Keep permission history append-only and hash-chained | The operator answers for every grant, so no row can be changed or removed without breaking the chain. |
 | Enable WAL and foreign keys | Readers continue during writes, and SQLite enforces every declared relation. |
 | Release the database file when the host stops | Switching project and restarting can move or delete the project folder. |
 

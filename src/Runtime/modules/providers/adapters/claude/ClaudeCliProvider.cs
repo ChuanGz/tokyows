@@ -50,6 +50,12 @@ internal sealed class ClaudeCliProvider(IProcessRunner processes, ISandbox sandb
             "--json-schema", modelCall.OutputSchemaJson,
             "--allowedTools", string.Join(',', AllowedTools(modelCall.Access, modelCall.AllowedCommands)),
         };
+        foreach (var directory in modelCall.AdditionalDirectories ?? [])
+        {
+            arguments.Add("--add-dir");
+            arguments.Add(directory);
+        }
+
         arguments.InsertRange(3, CliModel.Flag("--model", modelCall.Model));
         return arguments;
     }
@@ -94,23 +100,63 @@ internal sealed class ClaudeCliProvider(IProcessRunner processes, ISandbox sandb
         }
 
         var usage = ReadUsage(modelCall, root, duration);
+        var denials = ReadDenials(root);
         if (root.TryGetProperty("is_error", out var isError) && isError.ValueKind == JsonValueKind.True)
         {
             var message = root.TryGetProperty("result", out var result) ? result.ToString() : "Claude reported an error.";
-            return new ModelResponse(false, null, Trim(message), usage);
+            return new ModelResponse(false, null, Trim(message), usage) { Denials = denials };
         }
 
         if (root.TryGetProperty("structured_output", out var structured) && structured.ValueKind == JsonValueKind.Object)
         {
-            return new ModelResponse(true, structured.GetRawText(), null, usage);
+            return new ModelResponse(true, structured.GetRawText(), null, usage) { Denials = denials };
         }
 
         if (root.TryGetProperty("result", out var text) && text.ValueKind == JsonValueKind.String && LooksLikeJson(text.GetString()))
         {
-            return new ModelResponse(true, text.GetString(), null, usage);
+            return new ModelResponse(true, text.GetString(), null, usage) { Denials = denials };
         }
 
-        return new ModelResponse(false, null, "Claude did not return structured output.", usage);
+        return new ModelResponse(false, null, "Claude did not return structured output.", usage) { Denials = denials };
+    }
+
+    internal static IReadOnlyList<PermissionNeed> ReadDenials(JsonElement root)
+    {
+        if (!root.TryGetProperty("permission_denials", out var denials) || denials.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        var needs = new List<PermissionNeed>();
+        foreach (var denial in denials.EnumerateArray())
+        {
+            var tool = denial.TryGetProperty("tool_name", out var name) ? name.GetString() ?? string.Empty : string.Empty;
+            var input = denial.TryGetProperty("tool_input", out var value) && value.ValueKind == JsonValueKind.Object ? value : default;
+            var need = tool switch
+            {
+                "Bash" or "PowerShell" when Text(input, "command") is { } command => new PermissionNeed(PermissionKinds.Command, FirstLine(command), $"Claude was denied {tool}."),
+                _ when (Text(input, "file_path") ?? Text(input, "notebook_path") ?? Text(input, "path")) is { } path && Path.IsPathFullyQualified(path) =>
+                    new PermissionNeed(PermissionKinds.Directory, Directory.Exists(path) ? path : Path.GetDirectoryName(path) ?? path, $"Claude was denied {tool} outside its folders."),
+                _ => null,
+            };
+            if (need is not null && !needs.Contains(need))
+            {
+                needs.Add(need);
+            }
+        }
+
+        return needs;
+    }
+
+    private static string? Text(JsonElement element, string name) =>
+        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString())
+            ? value.GetString()!.Trim()
+            : null;
+
+    private static string FirstLine(string command)
+    {
+        var line = command.ReplaceLineEndings("\n").Split('\n', 2)[0].Trim();
+        return line.Length > 200 ? line[..200] : line;
     }
 
     private static UsageRecord ReadUsage(ModelCall modelCall, JsonElement root, TimeSpan duration)
