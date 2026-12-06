@@ -45,6 +45,10 @@ jobs:
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
         with:
           global-json-file: global.json
+      - name: Install Gitleaks for hook regression tests
+        run: |
+          ./scripts/install-gitleaks "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - run: ./scripts/verify
 
   sonar:

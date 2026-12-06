@@ -154,6 +154,7 @@ class PublicGuardTests(unittest.TestCase):
                 self.git("commit", "-qm", "docs(readme): add synthetic test label", "--allow-empty")
                 self.assertEqual(self.check_history()[0], 1)
                 self.git("config", "--unset", name)
+                self.git("config", "user.name", "TokyoWS Agent")
         message = f"docs(readme): add synthetic test label\n\nSigned-off-by: {term} <dev@example.org>"
         code, output = self.check("message", message=message)
         self.assertEqual(code, 1)
