@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using TokyoWS.Connectors.Bitbucket.Client;
 using TokyoWS.Connectors.Confluence.Client;
 using TokyoWS.Connectors.Contract;
+using TokyoWS.Connectors.GitHub.Client;
 using TokyoWS.Connectors.Jira.Client;
 using TokyoWS.Connectors.Kernel;
 using TokyoWS.Connectors.Webex.Client;
@@ -23,14 +24,21 @@ public static class ConnectorRegistration
         services.AddSingleton(provider => new BitbucketConnector(Client(provider, "bitbucket", options.Bitbucket)));
         services.AddSingleton(provider => new WebexConnector(Client(provider, "webex", options.Webex)));
         services.AddSingleton<LocalWorkItems>();
+        services.TryAddSingleton<IGitHubTokenSource>(_ => new GitHubTokenSource(options.GitHub));
+        services.AddSingleton(provider => new GitHubClient(
+            options.GitHub, provider.GetRequiredService<IGitHubTokenSource>(), provider.GetRequiredService<IHttpClientFactory>().CreateClient("tokyows-connectors")));
+        services.AddSingleton(provider => new GitHubConnector(provider.GetRequiredService<GitHubClient>()));
+        services.AddSingleton<IGitHubIssueSync>(provider => new GitHubIssueSync(provider.GetRequiredService<GitHubClient>()));
 
         services.AddSingleton<IWorkItemSource>(provider => provider.GetRequiredService<JiraConnector>());
         services.AddSingleton<IWorkItemSource>(provider => provider.GetRequiredService<LocalWorkItems>());
+        services.AddSingleton<IWorkItemSource>(provider => provider.GetRequiredService<GitHubConnector>());
         services.AddSingleton<IKnowledgeSource>(provider => provider.GetRequiredService<ConfluenceConnector>());
         services.AddSingleton<IKnowledgeSource>(provider => provider.GetRequiredService<JiraConnector>());
         services.AddSingleton<IKnowledgeSource>(provider => provider.GetRequiredService<LocalWorkItems>());
         services.AddSingleton<ISprintSource>(provider => provider.GetRequiredService<JiraConnector>());
         services.AddSingleton<ISprintSource>(provider => provider.GetRequiredService<LocalWorkItems>());
+        services.AddSingleton<ISprintSource>(provider => provider.GetRequiredService<GitHubConnector>());
         services.AddSingleton<IRepositorySource>(provider => provider.GetRequiredService<BitbucketConnector>());
         services.AddSingleton<INotifier>(provider => provider.GetRequiredService<WebexConnector>());
         services.AddSingleton<IWorkspace, LocalWorkspace>();

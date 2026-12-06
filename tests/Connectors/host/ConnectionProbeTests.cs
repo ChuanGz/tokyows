@@ -1,4 +1,5 @@
 using TokyoWS.Connectors.Contract;
+using TokyoWS.Connectors.GitHub.Tests;
 
 namespace TokyoWS.Connectors.Host.Tests;
 
@@ -79,7 +80,7 @@ public sealed class ConnectionProbeTests : IDisposable
             Repositories = repositories ?? [],
             Jira = jira,
             Confluence = confluence,
-        }, http, TimeProvider.System);
+        }, http, TimeProvider.System, new FixedGitHubToken(null));
 
     private sealed class CountingFactory : IHttpClientFactory
     {
