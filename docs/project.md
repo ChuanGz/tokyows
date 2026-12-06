@@ -24,6 +24,7 @@
 | Office 3D | Watch the agent team at their desks, with an accessible status list. | `Features__Office`, [flow](workbench.md#office-3d) |
 | Settings | Set up the project, and check tools, agent CLIs, and integrations. | `Features__Settings`, [flow](workbench.md#settings) |
 | Local storage | Keep each project's settings and state in one durable database. | [Storage flow](storage.md) |
+| Permission grants | An agent that needs a command or a folder outside the working copy waits for the operator. The operator grants it for the run or the project, rejects it, or revokes it, and each action is kept in the project database. | `Features__Runs`, [permissions](workbench.md#permissions) |
 
 ## Tech stack
 

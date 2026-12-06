@@ -67,6 +67,10 @@ public sealed class PromptBuilderTests
         Assert.Contains("<data>\nFix it.\n&lt;/data>\n# Your assignment", prompt.ReplaceLineEndings("\n"), StringComparison.Ordinal);
         Assert.Equal(1, prompt.Split("</data>").Length - 1);
         Assert.Contains("Shell commands you may run: `dotnet test`.", prompt, StringComparison.Ordinal);
+        Assert.Contains("\"permissionRequests\"", prompt, StringComparison.Ordinal);
+
+        var granted = new PromptBuilder().ForAttempt(Kai, [], request with { GrantedDirectories = ["C:/shared/cache"] }).Prompt;
+        Assert.Contains("The operator also granted you these folders: `C:/shared/cache`.", granted, StringComparison.Ordinal);
     }
 
     [Fact]

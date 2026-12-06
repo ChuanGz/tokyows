@@ -1,6 +1,7 @@
 using TokyoWS.Connectors.Contract;
 using TokyoWS.Engine.Infra;
 using TokyoWS.Engine.Modules.Knowledge.Contract;
+using TokyoWS.Engine.Modules.Permissions.Contract;
 using TokyoWS.Engine.Modules.Runs.Contract;
 using TokyoWS.Engine.Modules.Selection.Contract;
 using TokyoWS.Engine.Modules.Stages.Contract;
@@ -23,6 +24,7 @@ internal sealed class AttemptJobHandler(
     IWorkspace workspace,
     IKnowledge knowledge,
     ISelection selection,
+    IPermissions permissions,
     EngineOptions options,
     IEventBus events)
     : JobHandler<AttemptJob, AttemptJobResult>
@@ -64,6 +66,16 @@ internal sealed class AttemptJobHandler(
             }
 
             request = request with { Agent = choice.Agent };
+        }
+
+        if (request.Agent is { } agent && request.WorkspacePath is not null)
+        {
+            var grants = await permissions.ActiveAsync(session, run.Id, agent.RoleKey);
+            request = request with
+            {
+                Agent = agent with { AllowedCommands = [.. agent.AllowedCommands.Union(grants.Where(grant => grant.Kind == PermissionKinds.Command).Select(grant => grant.Value))] },
+                GrantedDirectories = [.. grants.Where(grant => grant.Kind == PermissionKinds.Directory).Select(grant => grant.Value).Distinct()],
+            };
         }
 
         var lease = run.WorkspacePath is null ? null : new WorkspaceLease(run.Id, run.RepositoryKey, run.WorkspacePath, run.WorkspaceBase ?? string.Empty);

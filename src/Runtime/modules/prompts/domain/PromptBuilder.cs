@@ -40,7 +40,14 @@ internal sealed partial class PromptBuilder : IPromptBuilder
             builder.AppendLine(profile.Permissions.AllowedCommands.Count == 0
                 ? "Shell commands: none are allowed for your role."
                 : $"Shell commands you may run: {string.Join(", ", profile.Permissions.AllowedCommands.Select(command => $"`{command}`"))}. Other commands are refused, so do not try them.");
+            if (request.GrantedDirectories is { Count: > 0 } directories)
+            {
+                builder.AppendLine(CultureInfo.InvariantCulture, $"The operator also granted you these folders: {string.Join(", ", directories.Select(directory => $"`{directory}`"))}.");
+            }
+
+            builder.AppendLine("If you need a command or a folder outside the working copy that you were not given, do not work around it. Add it to \"permissionRequests\" with the reason; the operator decides.");
         }
+
         builder.AppendLine();
         builder.AppendLine(OutputRules(request.OutputKind));
         builder.AppendLine();

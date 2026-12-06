@@ -46,6 +46,9 @@ using TokyoWS.Engine.Modules.Notifications.Domain;
 using TokyoWS.Engine.Modules.Notifications.Store;
 using TokyoWS.Engine.Modules.Overview.Contract;
 using TokyoWS.Engine.Modules.Overview.Domain;
+using TokyoWS.Engine.Modules.Permissions.Contract;
+using TokyoWS.Engine.Modules.Permissions.Domain;
+using TokyoWS.Engine.Modules.Permissions.Store;
 using TokyoWS.Engine.Modules.Pool.Contract;
 using TokyoWS.Engine.Modules.Pool.Domain;
 using TokyoWS.Engine.Modules.Pool.Store;
@@ -135,6 +138,8 @@ public static class EngineRegistration
         services.AddSingleton<IGates, Gates>();
         services.AddSingleton<IDecisions, Decisions>();
         services.AddSingleton<IAlerts, Alerts>();
+        Handlers<Permissions>(services, typeof(RunStateChanged));
+        services.AddSingleton<IPermissions>(provider => provider.GetRequiredService<Permissions>());
         services.AddSingleton<ITriage, TriagePolicy>();
         services.AddSingleton<IAssignments, AssignmentPlanner>();
         services.AddSingleton<IKnowledge, KnowledgeSearcher>();
@@ -203,6 +208,7 @@ public static class EngineRegistration
         services.AddSingleton<ISchema, GrowthSchema>();
         services.AddSingleton<ISchema, FlowsSchema>();
         services.AddSingleton<ISchema, RunsSchema>();
+        services.AddSingleton<ISchema, PermissionsSchema>();
         services.AddSingleton<ISchema, EvidenceSchema>();
         services.AddSingleton<ISchema, UsageSchema>();
         services.AddSingleton<ISchema, GatesSchema>();

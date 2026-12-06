@@ -869,3 +869,34 @@ export interface DoctorReport {
   checks: DoctorCheck[];
   checkedAt: string;
 }
+
+export type PermissionStatus = "Pending" | "Granted" | "Rejected" | "Revoked";
+export type PermissionScope = "run" | "project";
+
+export interface PermissionRecord {
+  id: string;
+  runId: string | null;
+  attemptId: string | null;
+  roleKey: string;
+  agentLabel: string;
+  kind: "command" | "directory";
+  value: string;
+  reason: string;
+  scope: PermissionScope;
+  status: PermissionStatus;
+  requestedBy: string;
+  requestedAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionNote: string | null;
+  revokedBy: string | null;
+  revokedAt: string | null;
+  revokeReason: string | null;
+}
+
+export interface PermissionResult {
+  succeeded: boolean;
+  permission: PermissionRecord | null;
+  message: string;
+  error: string | null;
+}

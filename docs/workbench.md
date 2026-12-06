@@ -44,6 +44,28 @@ The run page shows stage progress, attempts with their exchanges, evidence,
 stage reports, model usage, and Team Lead guidance. Control actions carry the
 run revision, so a stale page cannot overwrite a newer decision.
 
+### Permissions
+
+```mermaid
+flowchart LR
+    A["Agent is refused a command or an outside folder"] --> B["Request is recorded and the run blocks"]
+    B --> C{"Operator decides on the Permissions tab"}
+    C -->|Grant for this run| D["Resume: the agent gets it until the run ends"]
+    C -->|Grant for the project| E["Resume: every later run gets it until revoked"]
+    C -->|Reject| F["Resume or cancel without it"]
+    D --> G["Run ends and the grant is revoked"]
+```
+
+An agent edits files freely inside its working copy. A shell command outside
+its role's allowed commands, or a folder outside the working copy, is refused
+and becomes a request. The agent also lists what it needs in
+`permissionRequests`. Only the operator can grant, reject, or revoke, and no
+agent can widen its own rights: a request with shell operators, a whole
+drive, a relative path, or the folder that holds the project database is
+rejected by the Workflow Engine. Each action, and each change to a role's
+allowed commands in Team, is appended to the audit log
+(`GET /api/permissions/audit`), which reports whether its hash chain is intact.
+
 ## Flow
 
 Edit stages, gates, and the agents that own each stage. The engine validates

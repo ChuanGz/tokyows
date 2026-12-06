@@ -51,19 +51,20 @@ internal sealed partial class AttemptRunner(
             access,
             profile.Permissions.AllowedCommands,
             options.AttemptTimeout,
-            $"{profile.RoleKey}/{request.StageKey}");
+            $"{profile.RoleKey}/{request.StageKey}",
+            request.WorkspacePath is null ? null : request.GrantedDirectories);
 
         LogAttempt(logger, request.AttemptId, profile.Label, request.StageKey, profile.Provider, profile.Model);
         var response = await models.InvokeAsync(call, cancellationToken);
         if (!response.Succeeded || response.StructuredJson is null)
         {
-            return AttemptResult.Error($"{profile.Label}: the model call failed. {response.Error}", [response.Usage]);
+            return AttemptResult.Error($"{profile.Label}: the model call failed. {response.Error}", [response.Usage]) with { PermissionNeeds = response.Denials };
         }
 
         var (result, error) = AttemptOutputParser.Parse(response.StructuredJson, profile.Label);
         if (result is null)
         {
-            return AttemptResult.Error($"{profile.Label}: the response did not follow the output schema. {error}", [response.Usage]);
+            return AttemptResult.Error($"{profile.Label}: the response did not follow the output schema. {error}", [response.Usage]) with { PermissionNeeds = response.Denials };
         }
 
         var evidence = result.Evidence.ToList();
@@ -75,7 +76,7 @@ internal sealed partial class AttemptRunner(
             }
         }
 
-        return result with { Evidence = evidence, Usage = [response.Usage] };
+        return result with { Evidence = evidence, Usage = [response.Usage], PermissionNeeds = [.. response.Denials, .. result.PermissionNeeds.Where(need => !response.Denials.Contains(need))] };
     }
 
     public async Task<QuestionAnswer> AnswerAsync(QuestionRequest request, CancellationToken cancellationToken)

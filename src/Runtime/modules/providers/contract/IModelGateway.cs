@@ -14,9 +14,13 @@ public sealed record ModelCall(
     AccessMode Access,
     IReadOnlyList<string> AllowedCommands,
     TimeSpan Timeout,
-    string ScriptKey);
+    string ScriptKey,
+    IReadOnlyList<string>? AdditionalDirectories = null);
 
-public sealed record ModelResponse(bool Succeeded, string? StructuredJson, string? Error, UsageRecord Usage);
+public sealed record ModelResponse(bool Succeeded, string? StructuredJson, string? Error, UsageRecord Usage)
+{
+    public IReadOnlyList<PermissionNeed> Denials { get; init; } = [];
+}
 
 public interface IModelGateway
 {

@@ -81,7 +81,14 @@ internal static class AttemptOutputParser
                 "standard" => RoutePath.Standard,
                 _ => null,
             },
-            Blank(output.RouteReason));
+            Blank(output.RouteReason))
+        {
+            PermissionNeeds = (output.PermissionRequests ?? [])
+                .Where(item => item.Kind is PermissionKinds.Command or PermissionKinds.Directory && !string.IsNullOrWhiteSpace(item.Value))
+                .Select(item => new PermissionNeed(item.Kind!, item.Value!.Trim(), Blank(item.Reason) ?? "No reason given."))
+                .Distinct()
+                .ToList(),
+        };
 
         return (result, null);
     }
@@ -111,7 +118,10 @@ internal static class AttemptOutputParser
         List<QuestionOutput>? Questions,
         List<EvidenceOutput>? Evidence,
         string? RecommendedPath = null,
-        string? RouteReason = null);
+        string? RouteReason = null,
+        List<PermissionRequestOutput>? PermissionRequests = null);
+
+    private sealed record PermissionRequestOutput(string? Kind, string? Value, string? Reason);
 
     private sealed record HandoffOutput(string? Goal, string? Context, string? ExpectedOutput, List<string>? OpenQuestions);
 

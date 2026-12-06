@@ -10,6 +10,9 @@ import type {
   KnowledgeSearch,
   LessonRecord,
   ModelSelection,
+  PermissionRecord,
+  PermissionResult,
+  PermissionScope,
   OverviewSnapshot,
   PoolProvider,
   PoolTier,
@@ -89,6 +92,15 @@ async function save<T>(path: string, body: unknown, method: "PUT" | "POST" = "PU
   }
 }
 
+async function send<T extends { message: string }>(path: string, body: unknown): Promise<T> {
+  const response = await fetch(path, { method: "POST", headers: writeHeaders(), body: JSON.stringify(body) });
+  try {
+    return (await response.json()) as T;
+  } catch {
+    throw new EngineError(`${String(response.status)} ${response.statusText} for ${path}`, response.status);
+  }
+}
+
 async function post<T>(path: string, body: unknown): Promise<T> {
   const response = await fetch(path, {
     method: "POST",
@@ -157,6 +169,10 @@ export const engine = {
   knowledge: (query: string) => get<KnowledgeSearch>(`/api/knowledge?q=${encodeURIComponent(query)}`),
   lessons: () => get<LessonRecord[]>("/api/knowledge/lessons"),
   startRun: (source: string, key: string, requestId = newRequestId(), repositoryKey: string | null = null) => command("/api/runs", { source, key, requestId, repositoryKey }),
+  permissions: (runId: string) => get<{ permissions: PermissionRecord[] }>(`/api/permissions?runId=${encodeURIComponent(runId)}`).then((view) => view.permissions),
+  decidePermission: (id: string, grant: boolean, scope: PermissionScope, note: string | null) =>
+    send<PermissionResult>(`/api/permissions/${encodeURIComponent(id)}/decide`, { grant, scope, value: null, note }),
+  revokePermission: (id: string, reason: string | null) => send<PermissionResult>(`/api/permissions/${encodeURIComponent(id)}/revoke`, { reason }),
   control: (runId: string, revision: number, control: RunControl, requestId = newRequestId()) =>
     command(`/api/runs/${encodeURIComponent(runId)}/controls`, { ...control, expectedRevision: revision, requestId }),
 };
