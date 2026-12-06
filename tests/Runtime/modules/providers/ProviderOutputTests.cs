@@ -100,6 +100,44 @@ public sealed class ProviderOutputTests
     }
 
     [Fact]
+    public void ClaudeReportsEachDeniedCommandAndOutsideFolderAsAPermissionNeed()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "tokyows-denied");
+        var stdout = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            type = "result",
+            is_error = false,
+            structured_output = new { status = "failed" },
+            permission_denials = new object[]
+            {
+                new { tool_name = "Bash", tool_use_id = "1", tool_input = new { command = "npm install left-pad" + Environment.NewLine + "npm test" } },
+                new { tool_name = "Write", tool_use_id = "2", tool_input = new { file_path = Path.Combine(folder, "notes.md") } },
+                new { tool_name = "Bash", tool_use_id = "3", tool_input = new { command = "npm install left-pad" } },
+                new { tool_name = "WebFetch", tool_use_id = "4", tool_input = new { url = "https://example.com" } },
+            },
+        });
+
+        var response = ClaudeCliProvider.Parse(Call, stdout, string.Empty, TimeSpan.FromSeconds(1));
+
+        Assert.Equal(
+            [(PermissionKinds.Command, "npm install left-pad"), (PermissionKinds.Directory, folder)],
+            response.Denials.Select(need => (need.Kind, need.Value)));
+    }
+
+    [Fact]
+    public void GrantedFoldersReachClaudeAndCodexAsExtraDirectories()
+    {
+        var call = Call with { Access = AccessMode.WorkspaceWrite, AdditionalDirectories = ["C:/shared/cache"] };
+
+        var claude = ClaudeCliProvider.BuildArguments(call).ToList();
+        var codex = CodexCliProvider.BuildArguments(call, "schema.json", "last.txt").ToList();
+
+        Assert.Equal("C:/shared/cache", claude[claude.IndexOf("--add-dir") + 1]);
+        Assert.Equal("C:/shared/cache", codex[codex.IndexOf("--add-dir") + 1]);
+        Assert.Equal("-", codex[^1]);
+    }
+
+    [Fact]
     public void ClaudeIgnoresSettingsAndHooksFromTheCheckedOutRepository()
     {
         var arguments = ClaudeCliProvider.BuildArguments(Call).ToList();

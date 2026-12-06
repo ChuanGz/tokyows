@@ -8,13 +8,14 @@ using TokyoWS.Engine.Infra;
 using TokyoWS.Engine.Kernel;
 using TokyoWS.Engine.Modules.Crew.Contract;
 using TokyoWS.Engine.Modules.Flows.Contract;
+using TokyoWS.Engine.Modules.Permissions.Contract;
 using TokyoWS.Engine.Modules.Pool.Contract;
 using TokyoWS.Engine.Modules.Skills.Contract;
 using TokyoWS.Runtime.Contract;
 
 namespace TokyoWS.Engine.Modules.Crew.Domain;
 
-internal sealed partial class Agents(Database database, IPool pool, IFlows flows, ISkills skills, ITeamDirectory runtime, EngineOptions options, TimeProvider clock) : IAgents
+internal sealed partial class Agents(Database database, IPool pool, IFlows flows, ISkills skills, ITeamDirectory runtime, IPermissions permissions, EngineOptions options, TimeProvider clock) : IAgents
 {
     public const string SaveCommand = "save-team";
 
@@ -173,10 +174,47 @@ internal sealed partial class Agents(Database database, IPool pool, IFlows flows
             }
 
             var notes = string.IsNullOrWhiteSpace(command.Notes) ? null : command.Notes.Trim();
+            foreach (var (roleKey, detail) in PermissionChanges(current.Agents, agents))
+            {
+                await permissions.RecordBaselineChangeAsync(session, roleKey, $"Team version {current.Version + 1}: {detail}", options.OperatorLabel);
+            }
+
             var saved = await InsertAsync(session, current.Version + 1, options.OperatorLabel, notes, agents);
             session.AfterCommit.Add(() => Remember(saved));
             return VersionResult.Ok<TeamVersion>(saved, $"Team version {saved.Version} saved. New runs use it; active runs keep version {current.Version} or earlier.");
         }, cancellationToken);
+
+    internal static IEnumerable<(string RoleKey, string Detail)> PermissionChanges(IReadOnlyList<AgentProfileSnapshot> before, IReadOnlyList<AgentProfileSnapshot> after)
+    {
+        foreach (var agent in after)
+        {
+            var old = before.FirstOrDefault(candidate => candidate.RoleKey == agent.RoleKey);
+            var added = agent.AllowedCommands.Except(old?.AllowedCommands ?? []).ToList();
+            var removed = (old?.AllowedCommands ?? []).Except(agent.AllowedCommands).ToList();
+            if (old is not null && old.PermissionMode == agent.PermissionMode && added.Count == 0 && removed.Count == 0)
+            {
+                continue;
+            }
+
+            var parts = new List<string> { $"mode {old?.PermissionMode ?? "none"} -> {agent.PermissionMode}" };
+            if (added.Count > 0)
+            {
+                parts.Add($"added commands: {string.Join(", ", added)}");
+            }
+
+            if (removed.Count > 0)
+            {
+                parts.Add($"removed commands: {string.Join(", ", removed)}");
+            }
+
+            yield return (agent.RoleKey, string.Join("; ", parts));
+        }
+
+        foreach (var gone in before.Where(agent => after.All(candidate => candidate.RoleKey != agent.RoleKey)))
+        {
+            yield return (gone.RoleKey, "role removed from the team");
+        }
+    }
 
     internal async Task SeedAsync(DbSession session)
     {

@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EvidenceList } from "../components/EvidenceList";
 import { ExchangeList } from "../components/ExchangeList";
+import { PermissionsPanel } from "../components/PermissionsPanel";
 import { ReportsPanel } from "../components/ReportsPanel";
 import { StageProgress } from "../components/StageProgress";
 import { StandInList } from "../components/StandInList";
@@ -73,6 +74,57 @@ describe("StandInList", () => {
     cleanup();
     serve({}, 500);
     render(<StandInList runId="r1" />);
+    expect(await screen.findByText(/500 Broken/)).toBeDefined();
+  });
+});
+
+describe("PermissionsPanel", () => {
+  const request = {
+    id: "perm_1", runId: "r1", attemptId: "att_1", roleKey: "backend-engineer", agentLabel: "Backend Engineer", kind: "command", value: "dotnet add package Polly",
+    reason: "Needs Polly.", scope: "run", status: "Pending", requestedBy: "Backend Engineer", requestedAt: "2026-01-01T00:00:00Z",
+    decidedBy: null, decidedAt: null, decisionNote: null, revokedBy: null, revokedAt: null, revokeReason: null,
+  };
+
+  it("lets the operator grant a pending request for the project and revoke a grant", async () => {
+    const granted = { ...request, id: "perm_2", value: "C:/shared/cache", kind: "directory", status: "Granted", scope: "project", decidedBy: "Operator", decisionNote: "ok" };
+    const calls: { url: string; body: unknown }[] = [];
+    vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        calls.push({ url, body: JSON.parse(String(init.body)) });
+        return Promise.resolve(Response.json({ succeeded: true, permission: null, message: "Recorded.", error: null }));
+      }
+      return Promise.resolve(Response.json({ permissions: [request, granted] }));
+    }));
+    const onChanged = vi.fn();
+    render(<PermissionsPanel runId="r1" onChanged={onChanged} />);
+
+    fireEvent.click(await screen.findByText("Grant for the project"));
+    expect(await screen.findByText("Recorded.")).toBeDefined();
+    fireEvent.click(screen.getByText("Revoke"));
+    await waitFor(() => { expect(calls).toHaveLength(2); });
+
+    expect(calls[0]).toEqual({ url: "/api/permissions/perm_1/decide", body: { grant: true, scope: "project", value: null, note: null } });
+    expect(calls[1]).toEqual({ url: "/api/permissions/perm_2/revoke", body: { reason: null } });
+    expect(onChanged).toHaveBeenCalled();
+    expect(screen.getByText("Decided by Operator: ok")).toBeDefined();
+  });
+
+  it("shows a refused change and the empty and failing states", async () => {
+    vi.stubGlobal("fetch", vi.fn((_url: string, init?: RequestInit) =>
+      Promise.resolve(init?.method === "POST"
+        ? Response.json({ succeeded: false, permission: null, message: "Already decided.", error: "Conflict" }, { status: 409 })
+        : Response.json({ permissions: [{ ...request, status: "Revoked", revokedBy: "Workflow Engine", revokeReason: "The run ended." }, request] }))));
+    render(<PermissionsPanel runId="r1" onChanged={() => undefined} />);
+    expect(await screen.findByText("Revoked by Workflow Engine: The run ended.")).toBeDefined();
+    fireEvent.click(screen.getByText("Reject"));
+    expect(await screen.findByText("Already decided.")).toBeDefined();
+    cleanup();
+    serve({ permissions: [] });
+    render(<PermissionsPanel runId="r1" onChanged={() => undefined} />);
+    expect(await screen.findByText(/No agent has asked/)).toBeDefined();
+    cleanup();
+    serve({}, 500);
+    render(<PermissionsPanel runId="r1" onChanged={() => undefined} />);
     expect(await screen.findByText(/500 Broken/)).toBeDefined();
   });
 });
