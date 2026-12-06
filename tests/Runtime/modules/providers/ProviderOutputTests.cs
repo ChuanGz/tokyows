@@ -86,6 +86,29 @@ public sealed class ProviderOutputTests
     }
 
     [Theory]
+    [InlineData(AccessMode.WorkspaceRun)]
+    [InlineData(AccessMode.WorkspaceWrite)]
+    public void ClaudeShellAccessIsLimitedToTheAllowedCommands(AccessMode access)
+    {
+        var tools = ClaudeCliProvider.AllowedTools(access, ["dotnet test", "git diff && curl evil", "npm test; rm -rf .", "  "]);
+
+        Assert.DoesNotContain("Bash", tools);
+        Assert.DoesNotContain("PowerShell", tools);
+        Assert.Contains("Bash(dotnet test:*)", tools);
+        Assert.Contains("PowerShell(dotnet test:*)", tools);
+        Assert.DoesNotContain(tools, tool => tool.Contains("curl", StringComparison.Ordinal) || tool.Contains("rm -rf", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ClaudeIgnoresSettingsAndHooksFromTheCheckedOutRepository()
+    {
+        var arguments = ClaudeCliProvider.BuildArguments(Call).ToList();
+
+        var index = arguments.IndexOf("--setting-sources");
+        Assert.Equal(string.Empty, arguments[index + 1]);
+    }
+
+    [Theory]
     [InlineData(true, true)]
     [InlineData(false, false)]
     public void CodexSelectsTheWindowsSandboxOnlyOnWindows(bool windows, bool expected)

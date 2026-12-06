@@ -34,6 +34,7 @@ do
         context.Response.Headers.XContentTypeOptions = "nosniff";
         await next(context);
     });
+    app.UseLocalRequestGuard();
     app.UseFeatureGates();
 
     var session = app.Services.GetRequiredService<ProjectSession>();

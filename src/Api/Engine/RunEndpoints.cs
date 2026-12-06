@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using TokyoWS.Connectors.Contract;
 using TokyoWS.Engine.Infra;
 using TokyoWS.Engine.Kernel;
@@ -144,45 +142,8 @@ internal static class RunEndpoints
                 : Results.Json(result, statusCode: StatusCodes.Status500InternalServerError);
         });
 
-        runs.MapPost("/{runId}/controls", async (string runId, RunControlCommand command, HttpContext http, EngineOptions options, IControls controls, CancellationToken cancellationToken) =>
-        {
-            if (IsBindingHumanAction(command.Action) && !IsAuthorizedOperator(http, options.OperatorToken))
-            {
-                return Results.Unauthorized();
-            }
-
-            return ToHttp(await controls.ApplyAsync(runId, command, cancellationToken), created: false);
-        });
-    }
-
-    private static bool IsBindingHumanAction(string action) =>
-        action is ControlActions.Approve or ControlActions.Reject or ControlActions.Decide;
-
-    private static bool IsAuthorizedOperator(HttpContext http, string? expectedToken)
-    {
-        if (string.IsNullOrWhiteSpace(expectedToken))
-        {
-            return true;
-        }
-
-        var supplied = http.Request.Headers["X-TokyoWS-Operator-Token"].FirstOrDefault();
-        if (string.IsNullOrWhiteSpace(supplied))
-        {
-            var authorization = http.Request.Headers.Authorization.FirstOrDefault();
-            if (authorization is not null && authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
-            {
-                supplied = authorization["Bearer ".Length..].Trim();
-            }
-        }
-
-        if (string.IsNullOrWhiteSpace(supplied))
-        {
-            return false;
-        }
-
-        var expectedBytes = Encoding.UTF8.GetBytes(expectedToken);
-        var suppliedBytes = Encoding.UTF8.GetBytes(supplied);
-        return expectedBytes.Length == suppliedBytes.Length && CryptographicOperations.FixedTimeEquals(expectedBytes, suppliedBytes);
+        runs.MapPost("/{runId}/controls", async (string runId, RunControlCommand command, IControls controls, CancellationToken cancellationToken) =>
+            ToHttp(await controls.ApplyAsync(runId, command, cancellationToken), created: false));
     }
 
     private static IResult ToHttp(ControlResult result, bool created) => result.Error switch
